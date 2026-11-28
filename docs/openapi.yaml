@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: Sri Lanka Geo API
+  version: 1.0.0
+  description: |
+    Provinces, districts, cities and postal codes of Sri Lanka.
+    Data: aslamanver/srilanka-cities (MIT).
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8000/api
+
+tags:
+  - name: Provinces
+  - name: Districts
+  - name: Cities
+  - name: PostalCodes
+
+paths:
+  /v1/provinces:
+    get:
+      tags: [Provinces]
+      operationId: listProvinces
+      summary: List all provinces
+      responses:
+        '200':
+          description: All 9 provinces (not paginated).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Province' }
+
+  /v1/provinces/{id}:
+    get:
+      tags: [Provinces]
+      operationId: getProvince
+      summary: Get one province
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The province.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Province' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/cities/{id}:
+    get:
+      tags: [Cities]
+      operationId: getCity
+      summary: Get one city
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The city.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/City' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/cities:
+    get:
+      tags: [Cities]
+      operationId: listCities
+      summary: List cities (Cursor-paginated)
+      parameters:
+        - name: district_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+          description: Filter by district ID
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search by city name (case-insensitive)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          description: Number of cities to return per page (default 25, max 100)
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: Cursor for pagination (opaque string from previous response)
+      responses:
+        '200':
+          description: A page of cities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/City' }
+                  next_cursor:
+                    type: [string, 'null']
+                    description: Cursor for the next page (null if no more pages)
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /v1/postal-codes/{code}:
+    get:
+      tags: [PostalCodes]
+      operationId: getPostalCode
+      summary: Get one postal code
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{5}$'
+      responses:
+        '200':
+          description: The postal code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PostalCode' }
+        '404': { $ref: '#/components/responses/NotFound' }  
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /v1/districts:
+    get:
+      tags: [Districts]
+      operationId: listDistricts
+      summary: List all districts
+      parameters:
+        - name: province_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+          description: Filter by province ID
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search by district name (case-insensitive)
+      responses:
+        '200':
+          description: All 25 districts (not paginated).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/District' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /v1/districts/{id}:
+    get:
+      tags: [Districts]
+      operationId: getDistrict
+      summary: Get one district
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The district.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/District' }
+        '404': { $ref: '#/components/responses/NotFound' }                 
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+
+  schemas:
+    Province:
+      type: object
+      required: [id, name_en, name_si, name_ta]
+      properties:
+        id:      { type: integer, example: 1 }
+        name_en: { type: string, example: Western }
+        name_si: { type: [string, 'null'], example: බස්නාහිර }
+        name_ta: { type: [string, 'null'], example: மேல் }
+
+    City:
+      type: object
+      required: [id, district_id, name_en, postcode]
+      properties:
+        id:          { type: integer, example: 1 }
+        district_id: { type: integer, example: 1 }
+        name_en:     { type: string, example: Colombo }
+        name_si:     { type: [string, 'null'], example: කොළඹ }
+        name_ta:     { type: [string, 'null'], example: கொழும்பு }
+        postcode:    { type: [string, 'null'], pattern: '^\d{5}$', example: '00100' }
+        latitude:    { type: [number, 'null'], format: double, example: 6.9271 }
+        longitude:   { type: [number, 'null'], format: double, example: 79.8612 }
+    District:
+      type: object
+      required: [id, province_id, name_en, name_si, name_ta]
+      properties:
+        id:          { type: integer, example: 1 }
+        province_id: { type: integer, example: 1 }
+        name_en:     { type: string, example: Colombo }
+        name_si:     { type: [string, 'null'], example: කොළඹ }
+        name_ta:     { type: [string, 'null'], example: கொழும்பு }
+    PostalCode:
+      type: object
+      required: [code, cities]
+      properties:
+        code:    { type: string, pattern: '^\d{5}$', example: '00100' }
+        cities: { type: array, items: { $ref: '#/components/schemas/City' } }
+
+    Problem:
+      description: RFC 9457 Problem Details
+      type: object
+      required: [type, title, status]
+      properties:
+        type:     { type: string, example: 'https://geo.example.lk/problems/not-found' }
+        title:    { type: string, example: Resource not found }
+        status:   { type: integer, example: 404 }
+        detail:   { type: string, example: 'Province 99 does not exist.' }
+        instance: { type: string, example: /api/v1/provinces/99 }
+
+  responses:
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationError:
+      description: The request was invalid.
+      content:
+        application/problem+json:
+          schema: 
+            allOf:
+              - { $ref: '#/components/schemas/Problem' }
+              - type: object
+                required: [errors]
+                properties:
+                  errors:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items: { type: string }
