@@ -1,12 +1,17 @@
 <?php
 
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
+        api: __DIR__.'/../routes/api.php',
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
@@ -18,4 +23,56 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
-    })->create();
+
+        $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
+            if ($request->is('api/*')) {
+
+                $status = $exception->getStatusCode();
+                $details = $exception->getMessage() ?: Response::$statusTexts[$status];
+
+                $previous = $exception->getPrevious();
+                if ($previous instanceof ModelNotFoundException) {
+                    $modelClass = $previous->getModel();
+                    $modelName = class_basename($modelClass);
+                    $ids = implode(', ', $previous->getIds());
+                    $details = "$modelName $ids does not exist";
+                }
+
+                return response()->json([
+                    'type' => 'about:blank',
+                    'title' => Response::$statusTexts[$status],
+                    'status' => $status,
+                    'detail' => $details,
+                    'instance' => $request->getRequestUri(),
+                ], $status, [
+                    'Content-Type' => 'application/problem+json',
+                    ...$exception->getHeaders(),
+                ]);
+            }
+        });
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+            if ($exception instanceof ValidationException) {
+                return response()->json([
+                    'type' => 'about:blank',
+                    'title' => Response::$statusTexts[$exception->status],
+                    'status' => $exception->status,
+                    'detail' => $exception->getMessage(),
+                    'instance' => $request->getRequestUri(),
+                    'errors' => $exception->errors(),
+                ], $exception->status, ['Content-Type' => 'application/problem+json']);
+            }
+
+            return response()->json([
+                'type' => 'about:blank',
+                'title' => 'Internal Server Error',
+                'status' => 500,
+                'detail' => 'An unexpected error occurred.',
+                'instance' => $request->getRequestUri(),
+            ], 500, ['Content-Type' => 'application/problem+json']);
+
+        });
+    })
+    ->create();

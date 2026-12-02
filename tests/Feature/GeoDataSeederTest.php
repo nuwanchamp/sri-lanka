@@ -17,17 +17,18 @@ class GeoDataSeederTest extends TestCase
     public function test_seeded_coordinates_are_inside_sri_lanka_bounds(): void
     {
         $this->seed(GeoDataSeeder::class);
+        $bounds = config('geo.sri_lanka_bounds');
 
         $outsideSriLanka = DB::table('cities')
             ->whereNull('deleted_at')
-            ->where(function (Builder $query): void {
+            ->where(function (Builder $query) use ($bounds): void {
                 $query
                     ->whereNull('latitude')
                     ->orWhereNull('longitude')
-                    ->orWhere('latitude', '<', 5.9)
-                    ->orWhere('latitude', '>', 9.9)
-                    ->orWhere('longitude', '<', 79.5)
-                    ->orWhere('longitude', '>', 82.0);
+                    ->orWhere('latitude', '<', $bounds['latitude']['min'])
+                    ->orWhere('latitude', '>', $bounds['latitude']['max'])
+                    ->orWhere('longitude', '<', $bounds['longitude']['min'])
+                    ->orWhere('longitude', '>', $bounds['longitude']['max']);
             })
             ->count();
 

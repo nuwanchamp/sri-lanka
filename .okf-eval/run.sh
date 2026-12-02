@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OKF journey grader — M1. Run from anywhere: bash .okf-eval/run.sh
+# OKF journey grader — M1 + M2. Run from anywhere: bash .okf-eval/run.sh
 set -u
 cd "$(dirname "$0")/.." || exit 1
 status=0
@@ -9,6 +9,9 @@ php artisan test --compact || status=1
 
 echo "== M1 acceptance tests =="
 vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M1AcceptanceTest.php || status=1
+
+echo "== M2 acceptance tests =="
+vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M2AcceptanceTest.php || status=1
 
 echo "== migrate:fresh --seed + reseed on a throwaway SQLite file (dev DB untouched) =="
 tmpdb="$(mktemp --suffix=.sqlite)"

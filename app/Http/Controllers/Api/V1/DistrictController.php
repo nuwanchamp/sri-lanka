@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Exceptions\ResourceGoneException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ListDistrictsRequest;
+use App\Http\Resources\Api\V1\DistrictResource;
+use App\Models\District;
+use App\Models\Province;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+class DistrictController extends Controller
+{
+    public function index(ListDistrictsRequest $request): AnonymousResourceCollection
+    {
+        $validated = $request->validated();
+
+        return $this->districts(
+            isset($validated['province_id']) ? (int) $validated['province_id'] : null,
+            $validated['q'] ?? null,
+        );
+    }
+
+    public function indexForProvince(Province $province, ListDistrictsRequest $request): AnonymousResourceCollection
+    {
+        if ($province->trashed()) {
+            throw new ResourceGoneException("Province {$province->id} has been retired.");
+        }
+
+        $validated = $request->validated();
+
+        return $this->districts((int) $province->getKey(), $validated['q'] ?? null);
+    }
+
+    private function districts(?int $provinceId, ?string $queryParam): AnonymousResourceCollection
+    {
+        $districts = District::query()
+            ->when(
+                $provinceId !== null,
+                fn (Builder $query): Builder => $query->where('province_id', $provinceId),
+            )
+            ->when(
+                $queryParam !== null,
+                fn (Builder $query): Builder => $query->whereLike('name_en', "{$queryParam}%"),
+            )
+            ->orderBy('id')
+            ->get();
+
+        return DistrictResource::collection($districts);
+    }
+
+    public function show(District $district): DistrictResource
+    {
+        if ($district->trashed()) {
+            throw new ResourceGoneException("District {$district->id} has been retired.");
+        }
+
+        return new DistrictResource($district);
+    }
+}

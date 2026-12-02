@@ -5,18 +5,73 @@ info:
   description: |
     Provinces, districts, cities and postal codes of Sri Lanka.
     Data: aslamanver/srilanka-cities (MIT).
+
+    **Versioning:** response shapes in `v1` are fixed. Fields will not be
+    added to or removed from `v1` responses. New fields are introduced only
+    in a new version (e.g. `/v2`), and `v1` will remain available for at
+    least 6 months after a new version is released.
   license:
     name: MIT
+    url: https://mit-license.org/
 servers:
   - url: http://localhost:8000/api
 
 tags:
   - name: Provinces
+    description: The 9 provinces of Sri Lanka.
   - name: Districts
+    description: The 25 districts of Sri Lanka.
   - name: Cities
+    description: The 1,000+ cities of Sri Lanka.
   - name: PostalCodes
+    description: The 1,000+ postal codes of Sri Lanka.
 
 paths:
+  /v1/cities/nearest:
+    get:
+      tags: [Cities]
+      operationId: findNearestCities
+      summary: Find cities nearest to a coordinate
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          description: Latitude in decimal degrees; the API covers Sri Lanka only.
+          schema:
+            type: number
+            format: double
+            minimum: 5.9
+            maximum: 9.9
+        - name: lng
+          in: query
+          required: true
+          description: Longitude in decimal degrees; the API covers Sri Lanka only.
+          schema:
+            type: number
+            format: double
+            minimum: 79.5
+            maximum: 81.9
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 5
+          description: Number of nearest cities to return (default 5, max 20)
+      responses:
+        '200':
+          description: Cities ordered by distance from the requested coordinate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CityWithDistance' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /v1/provinces:
     get:
       tags: [Provinces]
@@ -34,7 +89,6 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Province' }
-
   /v1/provinces/{id}:
     get:
       tags: [Provinces]
@@ -53,6 +107,7 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Province' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/Gone'}
   /v1/cities/{id}:
     get:
       tags: [Cities]
@@ -71,6 +126,7 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/City' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/Gone'}
   /v1/cities:
     get:
       tags: [Cities]
@@ -87,6 +143,7 @@ paths:
           in: query
           schema:
             type: string
+            maxLength: 255
           description: Search by city name (case-insensitive)
         - name: limit
           in: query
@@ -117,11 +174,11 @@ paths:
                     type: [string, 'null']
                     description: Cursor for the next page (null if no more pages)
         '422': { $ref: '#/components/responses/ValidationError' }
-  /v1/postal-codes/{code}:
+  /v1/postal-codes/{code}/cities:
     get:
       tags: [PostalCodes]
-      operationId: getPostalCode
-      summary: Get one postal code
+      operationId: listCitiesByPostalCode
+      summary: Get Cities related to a one Postal code.
       parameters:
         - name: code
           in: path
@@ -131,7 +188,7 @@ paths:
             pattern: '^\d{5}$'
       responses:
         '200':
-          description: The postal code.
+          description: Cities belongs to the postal code(Cities Can be empty).
           content:
             application/json:
               schema:
@@ -140,7 +197,6 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/PostalCode' }
         '404': { $ref: '#/components/responses/NotFound' }  
-        '422': { $ref: '#/components/responses/ValidationError' }
   /v1/districts:
     get:
       tags: [Districts]
@@ -157,6 +213,7 @@ paths:
           in: query
           schema:
             type: string
+            maxLength: 255
           description: Search by district name (case-insensitive)
       responses:
         '200':
@@ -188,11 +245,45 @@ paths:
                 required: [data]
                 properties:
                   data: { $ref: '#/components/schemas/District' }
-        '404': { $ref: '#/components/responses/NotFound' }                 
+        '404': { $ref: '#/components/responses/NotFound' } 
+        '410': { $ref: '#/components/responses/Gone'}     
+  /v1/provinces/{province}/districts:
+    get:
+      tags: [Districts]
+      operationId: listDistrictsByProvince
+      summary: Get Districts related to specific Province
+      parameters:
+        - $ref: '#/components/parameters/ProvinceId'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 255
+          description: Search by district name (case-insensitive)
+      responses:
+        '200':
+          description: Districts list based on province.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: 
+                    type: array
+                    items: { $ref: '#/components/schemas/District' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' } 
+        '410': { $ref: '#/components/responses/Gone'}                
 components:
   parameters:
     Id:
       name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    ProvinceId:
+      name: province
       in: path
       required: true
       schema: { type: integer, minimum: 1 }
@@ -206,6 +297,7 @@ components:
         name_en: { type: string, example: Western }
         name_si: { type: [string, 'null'], example: බස්නාහිර }
         name_ta: { type: [string, 'null'], example: மேல் }
+      additionalProperties: false
 
     City:
       type: object
@@ -219,6 +311,25 @@ components:
         postcode:    { type: [string, 'null'], pattern: '^\d{5}$', example: '00100' }
         latitude:    { type: [number, 'null'], format: double, example: 6.9271 }
         longitude:   { type: [number, 'null'], format: double, example: 79.8612 }
+      additionalProperties: false
+    CityWithDistance:
+      type: object
+      required: [id, district_id, name_en, postcode, distance_km]
+      properties:
+        id:          { type: integer, example: 1 }
+        district_id: { type: integer, example: 1 }
+        name_en:     { type: string, example: Colombo }
+        name_si:     { type: [string, 'null'], example: කොළඹ }
+        name_ta:     { type: [string, 'null'], example: கொழும்பு }
+        postcode:    { type: [string, 'null'], pattern: '^\d{5}$', example: '00100' }
+        latitude:    { type: [number, 'null'], format: double, example: 6.9271 }
+        longitude:   { type: [number, 'null'], format: double, example: 79.8612 }
+        distance_km:
+          type: number
+          format: double
+          minimum: 0
+          description: Great-circle distance from the requested coordinate, in kilometers.
+      additionalProperties: false
     District:
       type: object
       required: [id, province_id, name_en, name_si, name_ta]
@@ -228,23 +339,41 @@ components:
         name_en:     { type: string, example: Colombo }
         name_si:     { type: [string, 'null'], example: කොළඹ }
         name_ta:     { type: [string, 'null'], example: கொழும்பு }
+      additionalProperties: false
     PostalCode:
       type: object
       required: [code, cities]
       properties:
         code:    { type: string, pattern: '^\d{5}$', example: '00100' }
         cities: { type: array, items: { $ref: '#/components/schemas/City' } }
+      additionalProperties: false
 
     Problem:
       description: RFC 9457 Problem Details
       type: object
       required: [type, title, status]
       properties:
-        type:     { type: string, example: 'https://geo.example.lk/problems/not-found' }
+        type:     { type: string, example: 'about:blank' }
         title:    { type: string, example: Resource not found }
         status:   { type: integer, example: 404 }
         detail:   { type: string, example: 'Province 99 does not exist.' }
         instance: { type: string, example: /api/v1/provinces/99 }
+      additionalProperties: false
+    ValidationProblem:
+      type: object
+      required: [type, title, status, errors]
+      properties:
+        type:     { type: string, example: 'about:blank' }
+        title:    { type: string, example: Unprocessable Content }
+        status:   { type: integer, example: 422 }
+        detail:   { type: string, example: The given data was invalid. }
+        instance: { type: string, example: /api/v1/cities }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+      additionalProperties: false
 
   responses:
     NotFound:
@@ -252,18 +381,13 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    Gone:
+      description: retired
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     ValidationError:
       description: The request was invalid.
       content:
         application/problem+json:
-          schema: 
-            allOf:
-              - { $ref: '#/components/schemas/Problem' }
-              - type: object
-                required: [errors]
-                properties:
-                  errors:
-                    type: object
-                    additionalProperties:
-                      type: array
-                      items: { type: string }
+          schema: { $ref: '#/components/schemas/ValidationProblem' }
