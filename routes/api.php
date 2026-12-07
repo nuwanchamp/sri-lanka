@@ -1,16 +1,33 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ApiKeyController;
+use App\Http\Controllers\Api\V1\AuthTokenController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\PostalCodeController;
 use App\Http\Controllers\Api\V1\ProvinceController;
+use App\Http\Middleware\NormalizeLoginEmail;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
+    Route::prefix('auth')->name('auth.')->group(function (): void {
+        Route::post('tokens', [AuthTokenController::class, 'store'])
+            ->middleware([NormalizeLoginEmail::class, 'throttle:login'])
+            ->name('tokens.store');
+        Route::delete('tokens/current', [AuthTokenController::class, 'destroyCurrent'])
+            ->middleware('auth:sanctum')
+            ->name('tokens.current.destroy');
+        Route::delete('tokens', [AuthTokenController::class, 'destroyAll'])
+            ->middleware('auth:sanctum')
+            ->name('tokens.destroy');
+        Route::put('password', [AuthTokenController::class, 'updatePassword'])
+            ->middleware('auth:sanctum')
+            ->name('password.update');
+    });
+
     Route::prefix('api-keys')
         ->name('api-keys.')
-        ->middleware('auth:sanctum')
+        ->middleware(['auth:sanctum', 'abilities:api-keys:manage'])
         ->controller(ApiKeyController::class)
         ->group(function (): void {
             Route::get('/', 'index')->name('index');
