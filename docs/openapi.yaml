@@ -25,7 +25,6 @@ tags:
     description: The 1,000+ cities of Sri Lanka.
   - name: PostalCodes
     description: The 1,000+ postal codes of Sri Lanka.
-
 paths:
   /v1/cities/nearest:
     get:
@@ -274,7 +273,7 @@ paths:
                     items: { $ref: '#/components/schemas/District' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' } 
-        '410': { $ref: '#/components/responses/Gone'}                
+        '410': { $ref: '#/components/responses/Gone'}
 components:
   parameters:
     Id:
@@ -374,7 +373,6 @@ components:
             type: array
             items: { type: string }
       additionalProperties: false
-
   responses:
     NotFound:
       description: The resource does not exist.
