@@ -6,7 +6,9 @@ use App\Models\ApiKey;
 use App\Services\ApiKeyGenerator;
 use Closure;
 use Illuminate\Http\Request;
+use LogicException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
@@ -17,7 +19,7 @@ class AuthenticateApiKey
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $ability = null): Response
     {
         if ($request->query->has('api_key')) {
             throw new BadRequestHttpException('Send your key in the Authorization header.');
@@ -61,6 +63,28 @@ class AuthenticateApiKey
                 'Bearer realm="geo-api"',
                 'This API key has expired. Create a new key.',
             );
+        }
+
+        if ($ability !== null) {
+            $allowedAbilities = config('geo.api_key_abilities.allowed');
+
+            if (! in_array($ability, $allowedAbilities, true)) {
+                throw new LogicException("The API-key middleware references an unknown ability: {$ability}");
+            }
+
+            if (! $apiKey->hasAbility($ability)) {
+                throw new AccessDeniedHttpException(
+                    'This API key does not have the required ability.',
+                    null,
+                    0,
+                    [
+                        'WWW-Authenticate' => sprintf(
+                            'Bearer realm="geo-api", error="insufficient_scope", scope="%s"',
+                            $ability,
+                        ),
+                    ],
+                );
+            }
         }
 
         $request->attributes->set('api_key', $apiKey);

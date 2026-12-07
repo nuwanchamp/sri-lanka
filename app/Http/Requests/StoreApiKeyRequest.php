@@ -10,6 +10,13 @@ use Illuminate\Validation\Validator;
 
 class StoreApiKeyRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (! array_key_exists('abilities', $this->all())) {
+            $this->merge(['abilities' => config('geo.api_key_abilities.default')]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -23,6 +30,13 @@ class StoreApiKeyRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'environment' => ['required', 'string', Rule::in(['live', 'test'])],
+            'abilities' => ['sometimes', 'array', 'list', 'min:1'],
+            'abilities.*' => [
+                'required',
+                'string',
+                'distinct:strict',
+                Rule::in(config('geo.api_key_abilities.allowed')),
+            ],
         ];
     }
 

@@ -11,4 +11,13 @@ return [
             'max' => 81.9,
         ],
     ],
+    'api_key_abilities' => [
+        'allowed' => [
+            'cities:nearest',
+            'suggestions:write',
+        ],
+        'default' => [
+            'cities:nearest',
+        ],
+    ],
 ];

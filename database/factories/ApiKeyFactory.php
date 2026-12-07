@@ -28,6 +28,7 @@ class ApiKeyFactory extends Factory
             'expires_at' => now()->addDays(30),
             'revoked_at' => null,
             'last_used_at' => null,
+            'abilities' => config('geo.api_key_abilities.default'),
             'user_id' => User::factory(),
             'environment' => $environment,
             'name' => $this->faker->words(2, true),

@@ -71,6 +71,14 @@ paths:
                 environment:
                   type: string
                   enum: [live, test]
+                abilities:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  default: [cities:nearest]
+                  items:
+                    type: string
+                    enum: [cities:nearest, suggestions:write]
       responses:
         '201':
           description: The new API key. Store the plain key securely; it is shown only once.
@@ -196,6 +204,7 @@ paths:
                     items: { $ref: '#/components/schemas/CityWithDistance' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/InsufficientScope' }
         '422': { $ref: '#/components/responses/ValidationError' }
   /v1/provinces:
     get:
@@ -473,7 +482,7 @@ components:
       additionalProperties: false
     ApiKey:
       type: object
-      required: [id, name, environment, last_four, expires_at, revoked_at, last_used_at]
+      required: [id, name, environment, last_four, expires_at, revoked_at, last_used_at, abilities]
       properties:
         id: { type: integer, example: 42 }
         name: { type: string, example: Production integration }
@@ -482,10 +491,15 @@ components:
         last_used_at: { type: [string, 'null'], format: date-time }
         expires_at: { type: string, format: date-time }
         revoked_at: { type: [string, 'null'], format: date-time }
+        abilities:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, enum: [cities:nearest, suggestions:write] }
       additionalProperties: false
     NewApiKey:
       type: object
-      required: [id, name, environment, last_four, last_used_at, expires_at, revoked_at, key]
+      required: [id, name, environment, last_four, last_used_at, expires_at, revoked_at, abilities, key]
       properties:
         id: { type: integer, example: 42 }
         name: { type: string, example: Production integration }
@@ -494,6 +508,11 @@ components:
         last_used_at: { type: [string, 'null'], format: date-time }
         expires_at: { type: string, format: date-time }
         revoked_at: { type: [string, 'null'], format: date-time }
+        abilities:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, enum: [cities:nearest, suggestions:write] }
         key:
           type: string
           pattern: '^geo_(live|test)_[A-Za-z0-9]{32}$'
@@ -558,6 +577,17 @@ components:
           required: true
           schema: { type: string }
           example: Bearer
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InsufficientScope:
+      description: The API key is valid but does not have the ability required by the endpoint.
+      headers:
+        WWW-Authenticate:
+          description: The ability required to access this endpoint.
+          required: true
+          schema: { type: string }
+          example: 'Bearer realm="geo-api", error="insufficient_scope", scope="cities:nearest"'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

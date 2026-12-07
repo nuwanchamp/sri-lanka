@@ -48,6 +48,7 @@ class ApiKeyController extends Controller
                 $lockedUser,
                 $validated['name'],
                 $validated['environment'],
+                $validated['abilities'],
                 $generator,
             );
 
@@ -93,6 +94,7 @@ class ApiKeyController extends Controller
                 $user,
                 $apiKey->name,
                 $apiKey->environment,
+                $apiKey->abilities,
                 $generator,
             );
 
@@ -103,14 +105,20 @@ class ApiKeyController extends Controller
     /**
      * @return array{0: ApiKey, 1: string}
      */
-    private function issueKey(User $user, string $name, string $environment, ApiKeyGenerator $generator): array
-    {
+    private function issueKey(
+        User $user,
+        string $name,
+        string $environment,
+        array $abilities,
+        ApiKeyGenerator $generator,
+    ): array {
         $generated = $generator->generateApiKey($environment);
         $apiKey = new ApiKey;
         $apiKey->name = $name;
         $apiKey->environment = $environment;
         $apiKey->hash = $generated['key_hash'];
         $apiKey->last_four = $generated['last_four'];
+        $apiKey->abilities = $abilities;
         $apiKey->expires_at = now()->addDays(30);
         $user->apiKeys()->save($apiKey);
 

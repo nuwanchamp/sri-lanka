@@ -27,6 +27,7 @@ class ApiKey extends Model
             'expires_at' => 'datetime',
             'last_used_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'abilities' => 'array',
         ];
     }
 
@@ -38,5 +39,10 @@ class ApiKey extends Model
     public function isUsable(): bool
     {
         return $this->revoked_at === null && $this->expires_at?->isFuture() === true;
+    }
+
+    public function hasAbility(string $ability): bool
+    {
+        return in_array($ability, $this->abilities ?? [], true);
     }
 }

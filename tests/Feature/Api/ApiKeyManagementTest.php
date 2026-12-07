@@ -99,7 +99,7 @@ test('the key list contains only the authenticated users allow-listed key metada
     $this->assertCount(1, $data);
     $this->assertSame($ownKey->getKey(), $data[0]['id']);
     $this->assertSame(
-        ['id', 'name', 'environment', 'last_four', 'expires_at', 'revoked_at', 'last_used_at'],
+        ['id', 'name', 'environment', 'last_four', 'expires_at', 'revoked_at', 'last_used_at', 'abilities'],
         array_keys($data[0]),
     );
 });
