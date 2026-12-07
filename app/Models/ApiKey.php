@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ApiKey extends Model
 {
+    public const MAX_ACTIVE_PER_USER = 10;
+
     /** @use HasFactory<ApiKeyFactory> */
     use HasFactory;
 

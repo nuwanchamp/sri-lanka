@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthenticateApiKey;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,21 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'type' => 'about:blank',
+                    'title' => Response::$statusTexts[Response::HTTP_UNAUTHORIZED],
+                    'status' => Response::HTTP_UNAUTHORIZED,
+                    'detail' => 'Authentication is required to access this endpoint.',
+                    'instance' => $request->getRequestUri(),
+                ], Response::HTTP_UNAUTHORIZED, [
+                    'Content-Type' => 'application/problem+json',
+                    'WWW-Authenticate' => 'Bearer',
+                ]);
+            }
+        });
 
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
             if ($request->is('api/*')) {

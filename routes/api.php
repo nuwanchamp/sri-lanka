@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ApiKeyController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\DistrictController;
 use App\Http\Controllers\Api\V1\PostalCodeController;
@@ -7,6 +8,17 @@ use App\Http\Controllers\Api\V1\ProvinceController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
+    Route::prefix('api-keys')
+        ->name('api-keys.')
+        ->middleware('auth:sanctum')
+        ->controller(ApiKeyController::class)
+        ->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::post('/{id}/revoke', 'revoke')->whereNumber('id')->name('revoke');
+            Route::post('/{id}/roll', 'roll')->whereNumber('id')->name('roll');
+        });
+
     Route::apiResource('provinces', ProvinceController::class)->only(['index', 'show'])->withTrashed(['show']);
     Route::get('provinces/{province}/districts', [DistrictController::class, 'indexForProvince'])
         ->withTrashed()

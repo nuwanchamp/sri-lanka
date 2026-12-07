@@ -25,7 +25,130 @@ tags:
     description: The 1,000+ cities of Sri Lanka.
   - name: PostalCodes
     description: The 1,000+ postal codes of Sri Lanka.
+  - name: ApiKeys
+    description: Manage API keys for the authenticated user.
 paths:
+  /v1/api-keys:
+    get:
+      tags: [ApiKeys]
+      operationId: listApiKeys
+      summary: List the authenticated user's API keys
+      description: Returns key metadata only; neither the stored hash nor the plain key is exposed.
+      security: [{ SanctumBearer: [] }]
+      responses:
+        '200':
+          description: The authenticated user's API keys.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ApiKey' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [ApiKeys]
+      operationId: createApiKey
+      summary: Create an API key
+      description: >-
+        Creates a key that expires after 30 days. Users may have at most 10 active
+        keys. The plain value is returned only in this response and cannot be
+        retrieved later.
+      security: [{ SanctumBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, environment]
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                environment:
+                  type: string
+                  enum: [live, test]
+      responses:
+        '201':
+          description: The new API key. Store the plain key securely; it is shown only once.
+          headers:
+            Cache-Control:
+              description: Prevents caching the one-time plain API key.
+              required: true
+              schema:
+                type: string
+                pattern: '(^|,\s*)no-store(,|$)'
+              example: no-store, private
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/NewApiKey' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /v1/api-keys/{id}/revoke:
+    post:
+      tags: [ApiKeys]
+      operationId: revokeApiKey
+      summary: Revoke an API key
+      description: >-
+        Revocation preserves the key record and makes the credential unusable.
+        Repeating the operation returns the original revoked_at timestamp.
+      security: [{ SanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The revoked API key metadata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ApiKey' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/api-keys/{id}/roll:
+    post:
+      tags: [ApiKeys]
+      operationId: rollApiKey
+      summary: Roll an API key
+      description: >-
+        Only an active key can be rolled. The replacement has the same name and
+        environment and expires after 30 days. The old key remains usable until the
+        earlier of its current expiry or 24 hours after the roll. To allow a
+        seamless handoff, rolling may temporarily exceed the 10-key creation limit
+        by one active key.
+      security: [{ SanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '201':
+          description: The replacement API key. Its plain value is shown only once.
+          headers:
+            Cache-Control:
+              description: Prevents caching the one-time plain API key.
+              required: true
+              schema:
+                type: string
+                pattern: '(^|,\s*)no-store(,|$)'
+              example: no-store, private
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/NewApiKey' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /v1/cities/nearest:
     get:
       tags: [Cities]
@@ -71,16 +194,8 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/CityWithDistance' }
-        '400':
-          description: The API key must be sent in the Authorization header, not in the query string.
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '401':
-          description: The bearer API key is missing, invalid, revoked, or expired.
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
   /v1/provinces:
     get:
@@ -298,6 +413,10 @@ components:
     GeoApiKey:
       type: http
       scheme: bearer
+    SanctumBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum token
   parameters:
     Id:
       name: id
@@ -352,6 +471,35 @@ components:
           minimum: 0
           description: Great-circle distance from the requested coordinate, in kilometers.
       additionalProperties: false
+    ApiKey:
+      type: object
+      required: [id, name, environment, last_four, expires_at, revoked_at, last_used_at]
+      properties:
+        id: { type: integer, example: 42 }
+        name: { type: string, example: Production integration }
+        environment: { type: string, enum: [live, test] }
+        last_four: { type: string, minLength: 4, maxLength: 4, example: a1b2 }
+        last_used_at: { type: [string, 'null'], format: date-time }
+        expires_at: { type: string, format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+      additionalProperties: false
+    NewApiKey:
+      type: object
+      required: [id, name, environment, last_four, last_used_at, expires_at, revoked_at, key]
+      properties:
+        id: { type: integer, example: 42 }
+        name: { type: string, example: Production integration }
+        environment: { type: string, enum: [live, test] }
+        last_four: { type: string, minLength: 4, maxLength: 4, example: a1b2 }
+        last_used_at: { type: [string, 'null'], format: date-time }
+        expires_at: { type: string, format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        key:
+          type: string
+          pattern: '^geo_(live|test)_[A-Za-z0-9]{32}$'
+          readOnly: true
+          description: The plain API key. This value is returned only when the key is created.
+      additionalProperties: false
     District:
       type: object
       required: [id, province_id, name_en, name_si, name_ta]
@@ -397,6 +545,27 @@ components:
             items: { type: string }
       additionalProperties: false
   responses:
+    BadRequest:
+      description: The request was malformed or included an API key in the query string.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: The bearer credential is missing or invalid.
+      headers:
+        WWW-Authenticate:
+          description: Bearer authentication challenge for this endpoint.
+          required: true
+          schema: { type: string }
+          example: Bearer
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: The requested operation conflicts with the current state, such as rolling an expired or revoked API key.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     NotFound:
       description: The resource does not exist.
       content:

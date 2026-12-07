@@ -1,12 +1,10 @@
 <?php
 
-use App\Models\ApiKey;
 use App\Models\City;
-use App\Services\ApiKeyGenerator;
 use Database\Seeders\DistrictSeeder;
 use Database\Seeders\ProvinceSeeder;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
 use Tests\Feature\Api\AssertsOpenApiContract;
 
 uses(RefreshDatabase::class, AssertsOpenApiContract::class);
@@ -36,33 +34,28 @@ test('allows nearest cities with a valid api key', function (): void {
 });
 
 test('rejects a revoked key for nearest cities', function (): void {
-    $plainToken = 'geo_test_'.Str::random(ApiKeyGenerator::SECRET_LENGTH);
-    ApiKey::factory()->revoked()->create([
-        'hash' => hash('sha256', $plainToken),
-        'environment' => 'test',
-    ]);
-
-    $this->withHeader('Authorization', 'Bearer '.$plainToken)
+    $this->withApiKey(fn (Factory $factory): Factory => $factory->revoked())
         ->getJson('/api/v1/cities/nearest?lat=6.9&lng=79.8')
         ->assertUnauthorized()
         ->assertJsonPath('detail', 'This API key has been revoked. Ask an administrator for a replacement.')
-        ->assertHeader('Content-Type', 'application/problem+json');
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertHeader('WWW-Authenticate', 'Bearer realm="geo-api"');
 });
 
 test('rejects an api key in the nearest cities query string', function (): void {
-    $plainToken = 'geo_test_'.Str::random(ApiKeyGenerator::SECRET_LENGTH);
-
-    $this->getJson('/api/v1/cities/nearest?lat=6.9&lng=79.8&api_key='.$plainToken)
+    $response = $this->getJson('/api/v1/cities/nearest?lat=6.9&lng=79.8&api_key=provided')
         ->assertBadRequest()
         ->assertJsonPath('detail', 'Send your key in the Authorization header.')
         ->assertHeader('Content-Type', 'application/problem+json');
+
+    $this->assertMatchesOpenApi($response);
 });
 
 dataset('public read endpoints', [
     'province index' => ['/api/v1/provinces'],
     'province show' => ['/api/v1/provinces/1'],
     'city index' => ['/api/v1/cities'],
-    'city show' => ['/api/v1/cities/1'],
+    'city show' => ['/api/v1/cities/{city}'],
     'district index' => ['/api/v1/districts'],
     'district show' => ['/api/v1/districts/1'],
     'postal code cities' => ['/api/v1/postal-codes/00100/cities'],
@@ -80,6 +73,8 @@ test('public read endpoints remain accessible without an api key', function (str
     $city->latitude = 6.9;
     $city->longitude = 79.8;
     $city->save();
+
+    $url = str_replace('{city}', (string) $city->getKey(), $url);
 
     $this->getJson($url)->assertOk();
 })->with('public read endpoints');
