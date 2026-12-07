@@ -6,7 +6,6 @@ apis:
     root: docs/openapi.yaml
 
 rules:
-  # TODO(M3): turn back on ("error") when the X-Api-Key security scheme is added to the spec.
-  security-defined: off
+  security-defined: error
   # Dev-only server URL for now; replace with the real URL when deployed.
   no-server-example.com: off

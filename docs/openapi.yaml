@@ -31,6 +31,7 @@ paths:
       tags: [Cities]
       operationId: findNearestCities
       summary: Find cities nearest to a coordinate
+      security: [{ GeoApiKey: [] }]
       parameters:
         - name: lat
           in: query
@@ -70,12 +71,23 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/CityWithDistance' }
+        '400':
+          description: The API key must be sent in the Authorization header, not in the query string.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401':
+          description: The bearer API key is missing, invalid, revoked, or expired.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/ValidationError' }
   /v1/provinces:
     get:
       tags: [Provinces]
       operationId: listProvinces
       summary: List all provinces
+      security: []
       responses:
         '200':
           description: All 9 provinces (not paginated).
@@ -93,6 +105,7 @@ paths:
       tags: [Provinces]
       operationId: getProvince
       summary: Get one province
+      security: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -112,6 +125,7 @@ paths:
       tags: [Cities]
       operationId: getCity
       summary: Get one city
+      security: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -131,6 +145,7 @@ paths:
       tags: [Cities]
       operationId: listCities
       summary: List cities (Cursor-paginated)
+      security: []
       parameters:
         - name: district_id
           in: query
@@ -178,6 +193,7 @@ paths:
       tags: [PostalCodes]
       operationId: listCitiesByPostalCode
       summary: Get Cities related to a one Postal code.
+      security: []
       parameters:
         - name: code
           in: path
@@ -201,6 +217,7 @@ paths:
       tags: [Districts]
       operationId: listDistricts
       summary: List all districts
+      security: []
       parameters:
         - name: province_id
           in: query
@@ -232,6 +249,7 @@ paths:
       tags: [Districts]
       operationId: getDistrict
       summary: Get one district
+      security: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -251,6 +269,7 @@ paths:
       tags: [Districts]
       operationId: listDistrictsByProvince
       summary: Get Districts related to specific Province
+      security: []
       parameters:
         - $ref: '#/components/parameters/ProvinceId'
         - name: q
@@ -275,6 +294,10 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' } 
         '410': { $ref: '#/components/responses/Gone'}
 components:
+  securitySchemes:
+    GeoApiKey:
+      type: http
+      scheme: bearer
   parameters:
     Id:
       name: id

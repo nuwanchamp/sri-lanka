@@ -20,6 +20,7 @@ Route::prefix('v1')->group(function (): void {
         ->withTrashed(['show'])
         ->whereNumber('city');
     Route::get('cities/nearest', [CityController::class, 'nearest'])
+        ->middleware('api.key')
         ->name('cities.nearest');
 
     Route::get('postal-codes/{code}/cities', [PostalCodeController::class, 'index'])
