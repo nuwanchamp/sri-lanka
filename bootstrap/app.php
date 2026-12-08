@@ -1,11 +1,17 @@
 <?php
 
+use App\Http\Middleware\AuthenticateApiKey;
+use App\Http\Middleware\NormalizeLoginEmail;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Exceptions\MissingAbilityException;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -17,12 +23,34 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'api.key' => AuthenticateApiKey::class,
+            'abilities' => CheckAbilities::class,
+        ]);
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: NormalizeLoginEmail::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'type' => 'about:blank',
+                    'title' => Response::$statusTexts[Response::HTTP_UNAUTHORIZED],
+                    'status' => Response::HTTP_UNAUTHORIZED,
+                    'detail' => 'Authentication is required to access this endpoint.',
+                    'instance' => $request->getRequestUri(),
+                ], Response::HTTP_UNAUTHORIZED, [
+                    'Content-Type' => 'application/problem+json',
+                    'WWW-Authenticate' => 'Bearer',
+                ]);
+            }
+        });
 
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
             if ($request->is('api/*')) {
@@ -38,6 +66,14 @@ return Application::configure(basePath: dirname(__DIR__))
                     $details = "$modelName $ids does not exist";
                 }
 
+                $headers = $exception->getHeaders();
+                if ($status === Response::HTTP_FORBIDDEN && $previous instanceof MissingAbilityException) {
+                    $headers['WWW-Authenticate'] = sprintf(
+                        'Bearer realm="geo-api", error="insufficient_scope", scope="%s"',
+                        implode(' ', $previous->abilities()),
+                    );
+                }
+
                 return response()->json([
                     'type' => 'about:blank',
                     'title' => Response::$statusTexts[$status],
@@ -46,7 +82,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     'instance' => $request->getRequestUri(),
                 ], $status, [
                     'Content-Type' => 'application/problem+json',
-                    ...$exception->getHeaders(),
+                    ...$headers,
                 ]);
             }
         });

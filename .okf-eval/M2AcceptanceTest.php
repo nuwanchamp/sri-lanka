@@ -72,13 +72,17 @@ class M2AcceptanceTest extends TestCase
             '/api/v1/districts/5',
             '/api/v1/cities/1027',
             '/api/v1/cities/1837',
-            '/api/v1/cities/nearest?lat=7.2906&lng=80.6337&limit=20',
             '/api/v1/postal-codes/00100/cities',
         ];
 
         foreach ($uris as $uri) {
             $this->assertMatchesContract($this->getJson($uri)->assertOk());
         }
+
+        // Since M3.2, nearest requires an API key.
+        $this->assertMatchesContract(
+            $this->withApiKey()->getJson('/api/v1/cities/nearest?lat=7.2906&lng=80.6337&limit=20')->assertOk()
+        );
     }
 
     public function test_every_api_route_is_documented_and_every_documented_path_is_routed(): void
@@ -124,7 +128,7 @@ class M2AcceptanceTest extends TestCase
     public function test_size_limits_are_enforced_on_every_list_that_accepts_one(): void
     {
         $this->getJson('/api/v1/cities?limit=101')->assertUnprocessable();
-        $this->getJson('/api/v1/cities/nearest?lat=7&lng=80&limit=21')->assertUnprocessable();
+        $this->withApiKey()->getJson('/api/v1/cities/nearest?lat=7&lng=80&limit=21')->assertUnprocessable();
         $this->getJson('/api/v1/cities?q='.str_repeat('a', 256))->assertUnprocessable();
     }
 
