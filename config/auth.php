@@ -20,6 +20,8 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'login_timebox_duration' => env('AUTH_LOGIN_TIMEBOX_DURATION', 200_000),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards
