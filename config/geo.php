@@ -20,4 +20,8 @@ return [
             'cities:nearest',
         ],
     ],
+    'rate_limits' => [
+        'api_key_per_minute' => 60,
+        'public_per_minute' => 30,
+    ],
 ];

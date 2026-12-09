@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OKF journey grader — M1 + M2 + M3. Run from anywhere: bash .okf-eval/run.sh
+# OKF journey grader — M1 + M2 + M3 + M4 (sub-journey). Run from anywhere: bash .okf-eval/run.sh
 set -u
 cd "$(dirname "$0")/.." || exit 1
 status=0
@@ -15,6 +15,9 @@ vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M2AcceptanceTest.php ||
 
 echo "== M3 acceptance tests =="
 vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M3AcceptanceTest.php || status=1
+
+echo "== M4 rate-limit sub-journey tests =="
+vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4RateLimitSubjourneyTest.php || status=1
 
 echo "== migrate:fresh --seed + reseed on a throwaway SQLite file (dev DB untouched) =="
 tmpdb="$(mktemp --suffix=.sqlite)"

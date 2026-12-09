@@ -31,5 +31,17 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(20)->by('ip:'.$request->ip()),
             ];
         });
+
+        RateLimiter::for('api-key', function (Request $request): Limit {
+            $apiKey = $request->attributes->get('api_key');
+
+            return Limit::perMinute((int) config('geo.rate_limits.api_key_per_minute', 60))
+                ->by('api-key:'.$apiKey->getKey());
+        });
+
+        RateLimiter::for('public', function (Request $request): Limit {
+            return Limit::perMinute((int) config('geo.rate_limits.public_per_minute', 30))
+                ->by('public:'.$request->ip());
+        });
     }
 }

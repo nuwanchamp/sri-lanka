@@ -31,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
             before: ThrottleRequests::class,
             prepend: NormalizeLoginEmail::class,
         );
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: AuthenticateApiKey::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

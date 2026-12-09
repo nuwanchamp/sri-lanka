@@ -36,24 +36,33 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/{id}/roll', 'roll')->whereNumber('id')->name('roll');
         });
 
-    Route::apiResource('provinces', ProvinceController::class)->only(['index', 'show'])->withTrashed(['show']);
+    Route::apiResource('provinces', ProvinceController::class)
+        ->only(['index', 'show'])
+        ->withTrashed(['show'])
+        ->middleware('throttle:public');
     Route::get('provinces/{province}/districts', [DistrictController::class, 'indexForProvince'])
         ->withTrashed()
         ->whereNumber('province')
+        ->middleware('throttle:public')
         ->name('provinces.districts.index');
 
-    Route::apiResource('districts', DistrictController::class)->only(['index', 'show'])->withTrashed(['show']);
+    Route::apiResource('districts', DistrictController::class)
+        ->only(['index', 'show'])
+        ->withTrashed(['show'])
+        ->middleware('throttle:public');
 
     Route::apiResource('cities', CityController::class)
         ->only(['index', 'show'])
         ->withTrashed(['show'])
-        ->whereNumber('city');
+        ->whereNumber('city')
+        ->middleware('throttle:public');
     Route::get('cities/nearest', [CityController::class, 'nearest'])
-        ->middleware('api.key:cities:nearest')
+        ->middleware(['api.key:cities:nearest', 'throttle:api-key'])
         ->name('cities.nearest');
 
     Route::get('postal-codes/{code}/cities', [PostalCodeController::class, 'index'])
         ->where(['code' => '[0-9]{5}'])
+        ->middleware('throttle:public')
         ->name('postal-codes.cities.index');
 
 });

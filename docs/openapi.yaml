@@ -287,6 +287,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/InsufficientScope' }
         '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /v1/provinces:
     get:
       tags: [Provinces]
@@ -696,7 +697,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     TooManyRequests:
-      description: The login rate limit was exceeded.
+      description: The rate limit for this endpoint was exceeded.
       headers:
         Retry-After:
           description: Seconds until another attempt is allowed.
