@@ -41,6 +41,7 @@ class AuthenticateApiKey
         }
 
         $apiKey = ApiKey::query()
+            ->with('user')
             ->where('hash', hash('sha256', $bearerToken))
             ->first();
 

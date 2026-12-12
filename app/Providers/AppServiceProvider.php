@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\ApiKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use LogicException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,11 +34,30 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        RateLimiter::for('api-key', function (Request $request): Limit {
+        RateLimiter::for('api-key', function (Request $request): array {
             $apiKey = $request->attributes->get('api_key');
 
-            return Limit::perMinute((int) config('geo.rate_limits.api_key_per_minute', 60))
-                ->by('api-key:'.$apiKey->getKey());
+            if (! $apiKey instanceof ApiKey) {
+                throw new LogicException('The api-key rate limiter requires the api_key request attribute.');
+            }
+
+            $user = $apiKey->user;
+            $planValue = $user->plan->value;
+            $planConfig = config("geo.plans.{$planValue}");
+
+            if (! is_array($planConfig) || ! isset($planConfig['per_minute'], $planConfig['per_day'])) {
+                throw new LogicException("Rate limits are not configured for the [{$planValue}] plan.");
+            }
+
+            $minuteKey = 'api-key:user:'.$user->getKey().':minute';
+            $dayKey = 'api-key:user:'.$user->getKey().':day';
+
+            return [
+                Limit::perMinute((int) $planConfig['per_minute'])
+                    ->by($minuteKey),
+                Limit::perDay((int) $planConfig['per_day'])
+                    ->by($dayKey),
+            ];
         });
 
         RateLimiter::for('public', function (Request $request): Limit {

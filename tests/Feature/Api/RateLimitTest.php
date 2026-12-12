@@ -1,11 +1,16 @@
 <?php
 
+use App\Models\ApiKey;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
 uses(RefreshDatabase::class);
 
 test('api key rate limit returns 429 with Retry-After after the configured limit', function (): void {
-    config(['geo.rate_limits.api_key_per_minute' => 2]);
+    config(['geo.plans.free' => ['per_minute' => 2, 'per_day' => 100]]);
 
     $this->withApiKey();
     $url = '/api/v1/cities/nearest?lat=6.9&lng=79.8';
@@ -18,28 +23,71 @@ test('api key rate limit returns 429 with Retry-After after the configured limit
         ->assertHeader('Content-Type', 'application/problem+json');
 });
 
-test('a different api key can request nearest cities while the first key is blocked', function (): void {
-    config(['geo.rate_limits.api_key_per_minute' => 2]);
+test('two api keys belonging to one user share a rate limit bucket', function (): void {
+    config(['geo.plans.free' => ['per_minute' => 2, 'per_day' => 100]]);
 
     $url = '/api/v1/cities/nearest?lat=6.9&lng=79.8';
-    $this->withApiKey();
+    $partner = User::factory()->free()->create();
+    $this->withApiKey(fn (Factory $factory): Factory => $factory->for($partner));
 
     $this->getJson($url)->assertOk();
-    $this->getJson($url)->assertOk();
-    $this->getJson($url)->assertTooManyRequests();
 
-    $this->withApiKey()
+    $this->withApiKey(fn (Factory $factory): Factory => $factory->for($partner))
         ->getJson($url)
         ->assertOk();
+
+    $this->getJson($url)->assertTooManyRequests();
+});
+
+test('a pro user gets more requests per minute than a free user', function (): void {
+    config([
+        'geo.plans.free' => ['per_minute' => 1, 'per_day' => 100],
+        'geo.plans.pro' => ['per_minute' => 2, 'per_day' => 100],
+    ]);
+
+    $url = '/api/v1/cities/nearest?lat=6.9&lng=79.8';
+    $freeUser = User::factory()->free()->create();
+    $proUser = User::factory()->pro()->create();
+
+    $this->withApiKey(fn (Factory $factory): Factory => $factory->for($freeUser))
+        ->getJson($url)
+        ->assertOk();
+    $this->getJson($url)->assertTooManyRequests();
+
+    $this->withApiKey(fn (Factory $factory): Factory => $factory->for($proUser))
+        ->getJson($url)
+        ->assertOk();
+    $this->getJson($url)->assertOk();
+    $this->getJson($url)->assertTooManyRequests();
 });
 
 test('nearest cities responses include the remaining api key requests', function (): void {
-    config(['geo.rate_limits.api_key_per_minute' => 3]);
+    config(['geo.plans.free' => ['per_minute' => 3, 'per_day' => 100]]);
 
     $this->withApiKey()
         ->getJson('/api/v1/cities/nearest?lat=6.9&lng=79.8')
         ->assertOk()
         ->assertHeader('X-RateLimit-Remaining', '2');
+});
+
+test('api key limiter rejects a request without the api key attribute', function (): void {
+    $limiter = RateLimiter::limiter('api-key');
+
+    expect($limiter)->not->toBeNull()
+        ->and(fn (): array => $limiter(Request::create('/api/v1/cities/nearest')))
+        ->toThrow(LogicException::class, 'The api-key rate limiter requires the api_key request attribute.');
+});
+
+test('api key limiter throws when the plan rate limits are missing', function (): void {
+    config(['geo.plans.free' => null]);
+    $apiKey = ApiKey::factory()->for(User::factory()->free()->create())->create();
+    $request = Request::create('/api/v1/cities/nearest');
+    $request->attributes->set('api_key', $apiKey);
+    $limiter = RateLimiter::limiter('api-key');
+
+    expect($limiter)->not->toBeNull()
+        ->and(fn (): array => $limiter($request))
+        ->toThrow(LogicException::class, 'Rate limits are not configured for the [free] plan.');
 });
 
 test('public read requests from one ip are rate limited', function (): void {

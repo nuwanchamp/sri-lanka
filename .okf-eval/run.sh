@@ -19,6 +19,9 @@ vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M3AcceptanceTest.php ||
 echo "== M4 rate-limit sub-journey tests =="
 vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4RateLimitSubjourneyTest.php || status=1
 
+echo "== M4 kata 1: plan quotas =="
+vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4PlanQuotaTest.php || status=1
+
 echo "== migrate:fresh --seed + reseed on a throwaway SQLite file (dev DB untouched) =="
 tmpdb="$(mktemp --suffix=.sqlite)"
 if DB_CONNECTION=sqlite DB_DATABASE="$tmpdb" php artisan migrate:fresh --seed --force --no-interaction >/dev/null \

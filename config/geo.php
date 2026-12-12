@@ -21,7 +21,16 @@ return [
         ],
     ],
     'rate_limits' => [
-        'api_key_per_minute' => 60,
         'public_per_minute' => 30,
+    ],
+    'plans' => [
+        'free' => [
+            'per_minute' => 60,
+            'per_day' => 1000,
+        ],
+        'pro' => [
+            'per_minute' => 600,
+            'per_day' => 50000,
+        ],
     ],
 ];
