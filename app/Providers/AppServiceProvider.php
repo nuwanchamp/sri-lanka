@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\ApiKey;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Cache\RateLimiting\Unlimited;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -63,6 +64,23 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('public', function (Request $request): Limit {
             return Limit::perMinute((int) config('geo.rate_limits.public_per_minute', 30))
                 ->by('public:'.$request->ip());
+        });
+
+        RateLimiter::for('scraping', function (Request $request): Limit|Unlimited|array {
+            $ip = 'ip:'.$request->ip();
+            $limits = [];
+
+            if ($request->filled('q')) {
+                $limits[] = Limit::perMinute((int) config('geo.rate_limits.search_per_minute', 10))
+                    ->by('search:'.$ip);
+            }
+
+            if ($request->filled('cursor')) {
+                $limits[] = Limit::perDay((int) config('geo.rate_limits.cursor_pages_per_day', 50))
+                    ->by('cursor:'.$ip);
+            }
+
+            return $limits === [] ? Limit::none() : $limits;
         });
     }
 }

@@ -51,8 +51,11 @@ Route::prefix('v1')->group(function (): void {
         ->withTrashed(['show'])
         ->middleware('throttle:public');
 
+    Route::get('cities', [CityController::class, 'index'])
+        ->middleware(['throttle:public', 'throttle:scraping'])
+        ->name('cities.index');
     Route::apiResource('cities', CityController::class)
-        ->only(['index', 'show'])
+        ->only(['show'])
         ->withTrashed(['show'])
         ->whereNumber('city')
         ->middleware('throttle:public');

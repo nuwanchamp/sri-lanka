@@ -2,6 +2,7 @@
 
 use App\Models\ApiKey;
 use App\Models\User;
+use Database\Seeders\GeoDataSeeder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -88,6 +89,51 @@ test('api key limiter throws when the plan rate limits are missing', function ()
     expect($limiter)->not->toBeNull()
         ->and(fn (): array => $limiter($request))
         ->toThrow(LogicException::class, 'Rate limits are not configured for the [free] plan.');
+});
+
+test('city searches have a tighter per ip limit than plain reads', function (): void {
+    config([
+        'geo.rate_limits.public_per_minute' => 100,
+        'geo.rate_limits.search_per_minute' => 2,
+    ]);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.31']);
+
+    $this->getJson('/api/v1/cities?q=')->assertOk();
+    $this->getJson('/api/v1/cities?q=Col')->assertOk();
+    $this->getJson('/api/v1/cities?q=Kan')->assertOk();
+    $this->getJson('/api/v1/cities?q=Gal')
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After')
+        ->assertHeader('Content-Type', 'application/problem+json');
+
+    $this->getJson('/api/v1/cities')->assertOk();
+});
+
+test('cursor pages have a daily per ip budget without blocking first pages', function (): void {
+    config([
+        'geo.rate_limits.public_per_minute' => 100,
+        'geo.rate_limits.cursor_pages_per_day' => 1,
+    ]);
+    $this->seed(GeoDataSeeder::class);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.32']);
+
+    $cursor = $this->getJson('/api/v1/cities?limit=1')
+        ->assertOk()
+        ->json('next_cursor');
+    $this->assertNotEmpty($cursor);
+
+    $nextCursor = $this->getJson('/api/v1/cities?limit=1&cursor='.urlencode($cursor))
+        ->assertOk()
+        ->json('next_cursor');
+
+    $blocked = $this->getJson('/api/v1/cities?limit=1&cursor='.urlencode($nextCursor ?? $cursor))
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After')
+        ->assertHeader('Content-Type', 'application/problem+json');
+
+    $this->assertGreaterThan(60, (int) $blocked->headers->get('Retry-After'));
+    $this->getJson('/api/v1/cities?limit=1')->assertOk();
 });
 
 test('public read requests from one ip are rate limited', function (): void {

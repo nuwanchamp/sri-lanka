@@ -22,6 +22,9 @@ return [
     ],
     'rate_limits' => [
         'public_per_minute' => 30,
+        'failed_keys_per_minute' => 10,
+        'search_per_minute' => 10,
+        'cursor_pages_per_day' => 50,
     ],
     'plans' => [
         'free' => [
