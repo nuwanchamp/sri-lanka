@@ -31,6 +31,9 @@ vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4AntiScrapingTest.php 
 echo "== M4 kata 4: 429s in the contract =="
 vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4RateLimitContractTest.php || status=1
 
+echo "== M4 acceptance tests =="
+vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4AcceptanceTest.php || status=1
+
 echo "== migrate:fresh --seed + reseed on a throwaway SQLite file (dev DB untouched) =="
 tmpdb="$(mktemp --suffix=.sqlite)"
 if DB_CONNECTION=sqlite DB_DATABASE="$tmpdb" php artisan migrate:fresh --seed --force --no-interaction >/dev/null \
