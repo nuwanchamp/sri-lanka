@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Exceptions\RateLimitExceededException;
 use App\Models\ApiKey;
+use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Cache\RateLimiting\Unlimited;
 use Illuminate\Http\Request;
@@ -30,8 +32,18 @@ class AppServiceProvider extends ServiceProvider
             $emailKey = is_string($email) ? $email : '';
 
             return [
-                Limit::perMinute(5)->by('email:'.$emailKey.'|'.$request->ip()),
-                Limit::perMinute(20)->by('ip:'.$request->ip()),
+                Limit::perMinute(5)
+                    ->by('email:'.$emailKey.'|'.$request->ip())
+                    ->response($this->rateLimitResponse(
+                        'https://geo-api.example/problems/rate-limit/login',
+                        'Too many login attempts. Wait before trying again.',
+                    )),
+                Limit::perMinute(20)
+                    ->by('ip:'.$request->ip())
+                    ->response($this->rateLimitResponse(
+                        'https://geo-api.example/problems/rate-limit/login',
+                        'Too many login attempts. Wait before trying again.',
+                    )),
             ];
         });
 
@@ -55,15 +67,27 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perMinute((int) $planConfig['per_minute'])
-                    ->by($minuteKey),
+                    ->by($minuteKey)
+                    ->response($this->rateLimitResponse(
+                        'https://geo-api.example/problems/rate-limit/plan-quota',
+                        'Your plan quota is exhausted. Wait for the quota window to reset.',
+                    )),
                 Limit::perDay((int) $planConfig['per_day'])
-                    ->by($dayKey),
+                    ->by($dayKey)
+                    ->response($this->rateLimitResponse(
+                        'https://geo-api.example/problems/rate-limit/plan-quota',
+                        'Your plan quota is exhausted. Wait for the quota window to reset.',
+                    )),
             ];
         });
 
         RateLimiter::for('public', function (Request $request): Limit {
             return Limit::perMinute((int) config('geo.rate_limits.public_per_minute', 30))
-                ->by('public:'.$request->ip());
+                ->by('public:'.$request->ip())
+                ->response($this->rateLimitResponse(
+                    'https://geo-api.example/problems/rate-limit/public',
+                    'Too many requests. Wait before trying again.',
+                ));
         });
 
         RateLimiter::for('scraping', function (Request $request): Limit|Unlimited|array {
@@ -72,15 +96,30 @@ class AppServiceProvider extends ServiceProvider
 
             if ($request->filled('q')) {
                 $limits[] = Limit::perMinute((int) config('geo.rate_limits.search_per_minute', 10))
-                    ->by('search:'.$ip);
+                    ->by('search:'.$ip)
+                    ->response($this->rateLimitResponse(
+                        'https://geo-api.example/problems/rate-limit/city-search',
+                        'Too many city searches. Wait before searching again.',
+                    ));
             }
 
             if ($request->filled('cursor')) {
                 $limits[] = Limit::perDay((int) config('geo.rate_limits.cursor_pages_per_day', 50))
-                    ->by('cursor:'.$ip);
+                    ->by('cursor:'.$ip)
+                    ->response($this->rateLimitResponse(
+                        'https://geo-api.example/problems/rate-limit/cursor-pages',
+                        'Too many cursor pages requested. Retry after the interval in Retry-After.',
+                    ));
             }
 
             return $limits === [] ? Limit::none() : $limits;
         });
+    }
+
+    private function rateLimitResponse(string $problemType, string $detail): Closure
+    {
+        return static function (Request $request, array $headers) use ($problemType, $detail): never {
+            throw new RateLimitExceededException($problemType, $detail, $headers);
+        };
     }
 }

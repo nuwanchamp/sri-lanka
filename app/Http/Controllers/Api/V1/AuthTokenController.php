@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\RateLimitExceededException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\LoginTokenRequest;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
-use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -30,10 +30,17 @@ class AuthTokenController extends Controller
         $maxFailures = (int) config('geo.rate_limits.login_failures_per_email_per_hour', 10);
 
         if (! $trustedSource && RateLimiter::tooManyAttempts($emailFailureKey, $maxFailures)) {
-            throw new ThrottleRequestsException(
-                'Too Many Attempts.',
-                null,
-                ['Retry-After' => (string) RateLimiter::availableIn($emailFailureKey)],
+            $retryAfter = RateLimiter::availableIn($emailFailureKey);
+
+            throw new RateLimitExceededException(
+                'https://geo-api.example/problems/rate-limit/login',
+                'Too many login attempts. Wait before trying again.',
+                [
+                    'Retry-After' => (string) $retryAfter,
+                    'X-RateLimit-Limit' => (string) $maxFailures,
+                    'X-RateLimit-Remaining' => '0',
+                    'X-RateLimit-Reset' => (string) (time() + $retryAfter),
+                ],
             );
         }
 

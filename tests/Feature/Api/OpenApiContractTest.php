@@ -43,6 +43,16 @@ test('province index 200 matches the contract', function (): void {
     $this->assertMatchesOpenApi($this->getJson('/api/v1/provinces')->assertOk());
 });
 
+test('province index 429 matches the contract', function (): void {
+    config(['geo.rate_limits.public_per_minute' => 1]);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.40']);
+
+    $this->getJson('/api/v1/provinces')->assertOk();
+    $response = $this->getJson('/api/v1/provinces')->assertTooManyRequests();
+
+    $this->assertMatchesOpenApi($response);
+});
+
 test('province show 200 matches the contract', function (): void {
     $this->seed(ProvinceSeeder::class);
 

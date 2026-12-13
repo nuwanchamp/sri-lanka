@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\RateLimitExceededException;
 use App\Models\ApiKey;
 use App\Services\ApiKeyGenerator;
 use Closure;
-use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use LogicException;
@@ -27,10 +27,17 @@ class AuthenticateApiKey
         $maxFailures = (int) config('geo.rate_limits.failed_keys_per_minute', 10);
 
         if (RateLimiter::tooManyAttempts($failureKey, $maxFailures)) {
-            throw new ThrottleRequestsException(
-                'Too Many Attempts.',
-                null,
-                ['Retry-After' => (string) RateLimiter::availableIn($failureKey)],
+            $retryAfter = RateLimiter::availableIn($failureKey);
+
+            throw new RateLimitExceededException(
+                'https://geo-api.example/problems/rate-limit/failed-api-key',
+                'Too many failed API-key attempts. Check the key and wait before retrying.',
+                [
+                    'Retry-After' => (string) $retryAfter,
+                    'X-RateLimit-Limit' => (string) $maxFailures,
+                    'X-RateLimit-Remaining' => '0',
+                    'X-RateLimit-Reset' => (string) (time() + $retryAfter),
+                ],
             );
         }
 
