@@ -7,11 +7,14 @@ use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\LoginTokenRequest;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -21,6 +24,19 @@ class AuthTokenController extends Controller
     public function store(LoginTokenRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $emailFailureKey = $this->emailFailureKey($validated['email']);
+        $trustedSourceKey = $this->trustedSourceKey($validated['email'], $request->ip());
+        $trustedSource = Cache::has($trustedSourceKey);
+        $maxFailures = (int) config('geo.rate_limits.login_failures_per_email_per_hour', 10);
+
+        if (! $trustedSource && RateLimiter::tooManyAttempts($emailFailureKey, $maxFailures)) {
+            throw new ThrottleRequestsException(
+                'Too Many Attempts.',
+                null,
+                ['Retry-After' => (string) RateLimiter::availableIn($emailFailureKey)],
+            );
+        }
+
         $user = null;
 
         $isValid = (new Timebox)->call(
@@ -35,6 +51,8 @@ class AuthTokenController extends Controller
         );
 
         if (! $isValid) {
+            RateLimiter::hit($emailFailureKey, 60 * 60);
+
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
@@ -43,12 +61,29 @@ class AuthTokenController extends Controller
         $expiresAt = now()->addDays(30);
         $token = $user->createToken($validated['device_name'], ['api-keys:manage'], $expiresAt);
 
+        RateLimiter::clear($emailFailureKey);
+        Cache::put(
+            $trustedSourceKey,
+            true,
+            now()->addDays((int) config('geo.rate_limits.login_trusted_source_days', 30)),
+        );
+
         return response()->json([
             'data' => [
                 'token' => $token->plainTextToken,
                 'expires_at' => $token->accessToken->expires_at->toISOString(),
             ],
         ], Response::HTTP_CREATED)->header('Cache-Control', 'no-store');
+    }
+
+    private function emailFailureKey(string $email): string
+    {
+        return 'login:failures:email:'.hash('sha256', $email);
+    }
+
+    private function trustedSourceKey(string $email, string $ip): string
+    {
+        return 'login:trusted-source:'.hash('sha256', $email.'|'.$ip);
     }
 
     public function destroyCurrent(Request $request): Response

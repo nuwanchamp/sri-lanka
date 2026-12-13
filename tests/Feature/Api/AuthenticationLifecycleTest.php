@@ -77,6 +77,8 @@ test('unknown emails and wrong passwords return identical 422 problem responses'
 });
 
 test('the sixth failed login attempt for one email returns 429 with retry after', function (): void {
+    config(['geo.rate_limits.login_failures_per_email_per_hour' => 5]);
+
     foreach (range(1, 5) as $attempt) {
         $this->postJson('/api/v1/auth/tokens', [
             'email' => $attempt % 2 === 0 ? 'PARTNER@example.com' : 'partner@example.com',
@@ -94,6 +96,84 @@ test('the sixth failed login attempt for one email returns 429 with retry after'
     $this->assertMatchesOpenApi($response);
 
     $this->assertGreaterThan(0, (int) $response->headers->get('Retry-After'));
+});
+
+test('the email and ip login throttle still counts successful requests', function (): void {
+    User::factory()->create(['email' => 'trusted@example.com']);
+    $payload = [
+        'email' => 'trusted@example.com',
+        'password' => 'password',
+        'device_name' => 'Trusted client',
+    ];
+
+    foreach (range(1, 5) as $attempt) {
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.90'])
+            ->postJson('/api/v1/auth/tokens', $payload)
+            ->assertCreated();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.90'])
+        ->postJson('/api/v1/auth/tokens', $payload)
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After');
+});
+
+test('email failure limits span ips but a trusted source can clear them', function (): void {
+    config([
+        'geo.rate_limits.login_failures_per_email_per_hour' => 2,
+        'geo.rate_limits.login_trusted_source_days' => 30,
+    ]);
+    User::factory()->create(['email' => 'alice@example.com']);
+
+    $payload = [
+        'email' => 'alice@example.com',
+        'device_name' => 'Alice laptop',
+    ];
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+        ->postJson('/api/v1/auth/tokens', $payload + ['password' => 'password'])
+        ->assertCreated();
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+        ->postJson('/api/v1/auth/tokens', $payload + ['password' => 'wrong'])
+        ->assertUnprocessable();
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.2'])
+        ->postJson('/api/v1/auth/tokens', $payload + ['password' => 'wrong'])
+        ->assertUnprocessable();
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+        ->postJson('/api/v1/auth/tokens', $payload + ['password' => 'wrong'])
+        ->assertUnprocessable();
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.3'])
+        ->postJson('/api/v1/auth/tokens', $payload + ['password' => 'password'])
+        ->assertTooManyRequests();
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+        ->postJson('/api/v1/auth/tokens', $payload + ['password' => 'password'])
+        ->assertCreated();
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.3'])
+        ->postJson('/api/v1/auth/tokens', $payload + ['password' => 'password'])
+        ->assertCreated();
+});
+
+test('failed logins for unknown emails use the per-email hourly bucket', function (): void {
+    config(['geo.rate_limits.login_failures_per_email_per_hour' => 1]);
+    $payload = [
+        'email' => 'unknown@example.com',
+        'password' => 'wrong',
+        'device_name' => 'Unknown client',
+    ];
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.61'])
+        ->postJson('/api/v1/auth/tokens', $payload)
+        ->assertUnprocessable();
+
+    $blocked = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.62'])
+        ->postJson('/api/v1/auth/tokens', $payload)
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After');
+
+    $this->assertGreaterThan(60, (int) $blocked->headers->get('Retry-After'));
 });
 
 test('the twenty first login attempt from one ip returns 429 across different emails', function (): void {

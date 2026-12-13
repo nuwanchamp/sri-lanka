@@ -22,6 +22,9 @@ vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4RateLimitSubjourneyTe
 echo "== M4 kata 1: plan quotas =="
 vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4PlanQuotaTest.php || status=1
 
+echo "== M4 kata 2: per-email login limit =="
+vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4LoginEmailLimitTest.php || status=1
+
 echo "== M4 kata 3: anti-scraping =="
 vendor/bin/phpunit --configuration phpunit.xml .okf-eval/M4AntiScrapingTest.php || status=1
 
