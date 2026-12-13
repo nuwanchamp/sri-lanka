@@ -32,7 +32,7 @@ class GeoDataSeederTest extends TestCase
             })
             ->count();
 
-        $this->assertNotSame(0, $outsideSriLanka);
+        $this->assertSame(0, $outsideSriLanka);
     }
 
     public function test_seeded_foreign_keys_reference_existing_records(): void
