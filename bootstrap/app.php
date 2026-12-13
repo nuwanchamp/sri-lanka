@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\RateLimitExceededException;
 use App\Http\Middleware\AuthenticateApiKey;
 use App\Http\Middleware\NormalizeLoginEmail;
 use Illuminate\Auth\AuthenticationException;
@@ -30,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(
             before: ThrottleRequests::class,
             prepend: NormalizeLoginEmail::class,
+        );
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: AuthenticateApiKey::class,
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -74,8 +79,15 @@ return Application::configure(basePath: dirname(__DIR__))
                     );
                 }
 
+                $problemType = $exception instanceof RateLimitExceededException
+                    ? $exception->problemType
+                    : 'about:blank';
+                $details = $exception instanceof RateLimitExceededException
+                    ? $exception->detail
+                    : $details;
+
                 return response()->json([
-                    'type' => 'about:blank',
+                    'type' => $problemType,
                     'title' => Response::$statusTexts[$status],
                     'status' => $status,
                     'detail' => $details,
