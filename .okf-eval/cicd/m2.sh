@@ -98,11 +98,11 @@ if command -v gh >/dev/null && git remote get-url origin >/dev/null 2>&1; then
   read -r green_id dup <<<"$(echo "$runs" | python3 -c '
 import sys, json, collections
 r = json.load(sys.stdin)
-green = next((x["databaseId"] for x in r if x["conclusion"] == "success"), "")
+green = r[0]["databaseId"] if r and r[0]["conclusion"] == "success" else ""
 latest = r[0]["headSha"] if r else None
 n = sum(1 for x in r if x["headSha"] == latest)
 print(green or "none", n)')"
-  if [ "$green_id" != none ]; then ok "a run on $BRANCH is green (run $green_id)"; else bad "no green run on $BRANCH yet"; fi
+  if [ "$green_id" != none ]; then ok "latest run on $BRANCH is green (run $green_id)"; else bad "latest run on $BRANCH is not green"; fi
   if [ "${dup:-0}" -eq 1 ]; then ok "latest commit on $BRANCH started exactly one run"; else bad "latest commit on $BRANCH started ${dup:-0} runs (want 1)"; fi
   if [ "$green_id" != none ] && gh run view "$green_id" --log 2>/dev/null | grep -q "Cache restored from key"; then
     ok "green run restored the Composer cache (warm run)"
