@@ -50,8 +50,8 @@ class ProblemDetailsTest extends TestCase
                 'type' => 'about:blank',
                 'title' => 'Gone',
                 'status' => 410,
-                'detail' => 'Province 10 has been retired.',
-                'instance' => '/api/v1/provinces/10',
+                'detail' => "Province {$provinceModel->id} has been retired.",
+                'instance' => (string)'/api/v1/provinces/'.$provinceModel->id,
             ]);
     }
 
