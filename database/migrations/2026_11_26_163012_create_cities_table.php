@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('cities', function (Blueprint $table) {
             $table->id();
-            $table->string('name_en')->collation('NOCASE');
+            $table->string('name_en');
             $table->foreignId('district_id')->constrained('districts')->onDelete('restrict');
             $table->string('name_si')->nullable();
             $table->string('name_ta')->nullable();
