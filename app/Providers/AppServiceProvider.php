@@ -56,9 +56,9 @@ class AppServiceProvider extends ServiceProvider
 
             $user = $apiKey->user;
 
-            if ($user === null) {
-                throw new LogicException('The api-key rate limiter requires the api_key request attribute to have a valid user.');
-            }
+            // if ($user === null) {
+            //     throw new LogicException('The api-key rate limiter requires the api_key request attribute to have a valid user.');
+            // }
             $planValue = $user->plan->value;
             $planConfig = config("geo.plans.{$planValue}");
 
