@@ -30,8 +30,7 @@ class ListCitiesRequest extends FormRequest
                 'integer',
                 'min:1',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    $district = District::onlyTrashed()->find($value);
-
+                    $district = District::onlyTrashed()->whereKey($value)->first();
                     if ($district !== null) {
                         $fail("District {$district->id} has been retired.");
                     }

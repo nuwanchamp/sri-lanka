@@ -4,6 +4,9 @@ namespace App\Http\Resources\Api\V1;
 
 use Illuminate\Http\Request;
 
+/**
+ * @property float $distance_km
+ */
 class CityWithDistanceResource extends CityResource
 {
     /**

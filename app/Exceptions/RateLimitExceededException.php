@@ -6,6 +6,9 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 
 class RateLimitExceededException extends ThrottleRequestsException
 {
+    /**
+     * @param  array<string, string>  $headers
+     */
     public function __construct(
         public readonly string $problemType,
         public readonly string $detail,

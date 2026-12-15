@@ -25,7 +25,7 @@ class AuthTokenController extends Controller
     {
         $validated = $request->validated();
         $emailFailureKey = $this->emailFailureKey($validated['email']);
-        $trustedSourceKey = $this->trustedSourceKey($validated['email'], $request->ip());
+        $trustedSourceKey = $this->trustedSourceKey($validated['email'], $request->ip() ?? 'unknown');
         $trustedSource = Cache::has($trustedSourceKey);
         $maxFailures = (int) config('geo.rate_limits.login_failures_per_email_per_hour', 10);
 
@@ -48,6 +48,7 @@ class AuthTokenController extends Controller
 
         $isValid = (new Timebox)->call(
             function () use ($validated, &$user): bool {
+
                 $user = User::query()
                     ->whereRaw('LOWER(email) = ?', [$validated['email']])
                     ->first();
@@ -57,7 +58,7 @@ class AuthTokenController extends Controller
             microseconds: (int) config('auth.login_timebox_duration'),
         );
 
-        if (! $isValid) {
+        if (! $isValid || $user === null) {
             RateLimiter::hit($emailFailureKey, 60 * 60);
 
             throw ValidationException::withMessages([
@@ -78,7 +79,7 @@ class AuthTokenController extends Controller
         return response()->json([
             'data' => [
                 'token' => $token->plainTextToken,
-                'expires_at' => $token->accessToken->expires_at->toISOString(),
+                'expires_at' => $token->accessToken->expires_at?->toISOString(),
             ],
         ], Response::HTTP_CREATED)->header('Cache-Control', 'no-store');
     }
@@ -88,6 +89,9 @@ class AuthTokenController extends Controller
         return 'login:failures:email:'.hash('sha256', $email);
     }
 
+    /**
+     * Summary of trustedSourceKey
+     */
     private function trustedSourceKey(string $email, string $ip): string
     {
         return 'login:trusted-source:'.hash('sha256', $email.'|'.$ip);
