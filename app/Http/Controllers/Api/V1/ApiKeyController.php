@@ -94,7 +94,7 @@ class ApiKeyController extends Controller
                 $user,
                 $apiKey->name,
                 $apiKey->environment,
-                $apiKey->abilities,
+                $apiKey->abilities ?? [],
                 $generator,
             );
 
@@ -103,6 +103,7 @@ class ApiKeyController extends Controller
     }
 
     /**
+     * @param  array<string>  $abilities
      * @return array{0: ApiKey, 1: string}
      */
     private function issueKey(

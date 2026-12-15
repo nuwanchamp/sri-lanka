@@ -34,11 +34,21 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Summary of apiKeys
+     *
+     * @return HasMany<ApiKey, $this>
+     */
     public function apiKeys(): HasMany
     {
         return $this->hasMany(ApiKey::class);
     }
 
+    /**
+     * Summary of activeApiKeys
+     *
+     * @return HasMany<ApiKey, $this>
+     */
     public function activeApiKeys(): HasMany
     {
         return $this->apiKeys()

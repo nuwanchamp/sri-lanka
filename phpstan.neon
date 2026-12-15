@@ -1,0 +1,13 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app/
+
+    # Rule level (0 is the loosest, 9 is the strictest)
+    level: 8
+    #  Indentifies the cast parameters
+    parseModelCastsMethod: true
+    # Doesnt treat the Docblocks as it always be that value
+    treatPhpDocTypesAsCertain: false

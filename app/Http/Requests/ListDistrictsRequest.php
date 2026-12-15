@@ -32,7 +32,7 @@ class ListDistrictsRequest extends FormRequest
                 'integer',
                 'min:1',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    $province = Province::onlyTrashed()->find($value);
+                    $province = Province::onlyTrashed()->whereKey($value)->first();
 
                     if ($province !== null) {
                         $fail("Province {$province->id} has been retired.");
