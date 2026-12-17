@@ -1,0 +1,6 @@
+.git
+.env
+vendor
+tests
+node_modules
+bootstrap/cache/*.php
