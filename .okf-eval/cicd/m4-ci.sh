@@ -113,9 +113,11 @@ report("a run was stopped by the scan",
 
 cached = False
 for j in [j for j in branch_jobs if j["conclusion"] in ("success", "failure")][:3]:
-    log = gh("run", "view", "--job", str(j["id"]), "--log") or ""
+    log = gh("api", f"repos/{repo}/actions/jobs/{j['id']}/logs") or ""
     ids = re.findall(r"#(\d+) \[[^\]]*\] RUN [^\n]*composer install", log)
-    cached = cached or (bool(ids) and any(re.search(rf"#{i} CACHED", log) for i in ids))
+    # a hit shows as "#N CACHED" (local) or as layers extracted from the remote cache, with no install output
+    cached = cached or (bool(ids) and any(re.search(rf"#{i} CACHED", log) or not re.search(rf"#{i} [\d.]+ Installing dependencies", log)
+                                          for i in ids))
 report("a CI run reused composer install from the layer cache", cached)
 
 main_job = next(iter(image_jobs("main", 1)), None) if jid else None

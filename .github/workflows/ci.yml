@@ -105,4 +105,13 @@ jobs:
           aquasec/trivy:0.77.0 image
           --severity HIGH,CRITICAL --exit-code 1
           ghcr.io/nuwanchamp/sri-lanka:${{ github.sha }}
-      
+      - name: Log in to GHCR
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push Image
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: docker push ghcr.io/nuwanchamp/sri-lanka:${{ github.sha }}
