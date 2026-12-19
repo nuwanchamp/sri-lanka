@@ -5,8 +5,9 @@ RUN composer install --no-dev --no-scripts --no-autoloader
 COPY . .
 RUN composer dump-autoload --no-scripts
 
-FROM dunglas/frankenphp:php8.4
+FROM dunglas/frankenphp:php8.4-alpine
 WORKDIR /app
+RUN apk upgrade --no-cache
 RUN install-php-extensions pdo_mysql
 COPY . .
 COPY start.sh /usr/local/bin/start-app
