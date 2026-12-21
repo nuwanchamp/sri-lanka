@@ -128,5 +128,5 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::685217148223:role/github-action-sri-lanka
-          aws-region: us-north-1
+          aws-region: us-east-1
       - run: aws sts get-caller-identity
