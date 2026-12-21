@@ -132,7 +132,9 @@ prov = run_json("aws", "iam", "get-open-id-connect-provider", "--open-id-connect
 report("IAM has the GitHub OIDC provider with audience sts.amazonaws.com",
        bool(prov_arn) and "sts.amazonaws.com" in (prov or {}).get("ClientIDList", []))
 
-want_sub = f"repo:{repo}:ref:refs/heads/main"
+oidc = run_json("gh", "api", f"repos/{repo}/actions/oidc/customization/sub", default={}) or {}
+prefix = oidc.get("sub_claim_prefix") if oidc.get("use_immutable_subject") else None
+want_sub = f"{prefix or 'repo:' + repo}:ref:refs/heads/main"
 role = None
 for r in (run_json("aws", "iam", "list-roles", default={}) or {}).get("Roles", []):
     doc = r.get("AssumeRolePolicyDocument") or {}
