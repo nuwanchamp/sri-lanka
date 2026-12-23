@@ -2,6 +2,8 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "release-type": "php",
   "bump-minor-pre-major": true,
+  "bootstrap-sha": "2a6fca3440a291eea7926d7e60263a80c979e378",
+
   "packages": {
     ".": {
       "changelog-path": "CHANGELOG.md",
