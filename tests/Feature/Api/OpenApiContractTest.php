@@ -6,6 +6,7 @@ use App\Models\Province;
 use Database\Seeders\DistrictSeeder;
 use Database\Seeders\ProvinceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Pennant\Feature;
 use Tests\Feature\Api\AssertsOpenApiContract;
 
 trait OpenApiContractTestHelpers
@@ -120,6 +121,34 @@ test('district show 410 matches the contract', function (): void {
     District::query()->findOrFail(1)->delete();
 
     $this->assertMatchesOpenApi($this->getJson('/api/v1/districts/1')->assertGone());
+});
+
+test('district stats 200 matches the contract', function (): void {
+    $this->seedDistrictData();
+    $this->createCity('Colombo', 1, '00100');
+    Feature::activate('district-stats');
+
+    $this->assertMatchesOpenApi($this->getJson('/api/v1/districts/1/stats')->assertOk());
+});
+
+test('district stats 404 matches the contract when feature flag is inactive', function (): void {
+    $this->seedDistrictData();
+
+    $this->assertMatchesOpenApi($this->getJson('/api/v1/districts/1/stats')->assertNotFound());
+});
+
+test('district stats 404 matches the contract when district is missing', function (): void {
+    Feature::activate('district-stats');
+
+    $this->assertMatchesOpenApi($this->getJson('/api/v1/districts/999/stats')->assertNotFound());
+});
+
+test('district stats 410 matches the contract', function (): void {
+    $this->seedDistrictData();
+    District::query()->findOrFail(1)->delete();
+    Feature::activate('district-stats');
+
+    $this->assertMatchesOpenApi($this->getJson('/api/v1/districts/1/stats')->assertGone());
 });
 
 test('city index first and last pages 200 match the contract', function (): void {

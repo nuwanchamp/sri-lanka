@@ -4,6 +4,9 @@ extends:
 apis:
   geo@v1:
     root: docs/openapi.yaml
+    decorators:
+      remove-x-internal: on
+      remove-unused-components: on
 
 rules:
   security-defined: error
