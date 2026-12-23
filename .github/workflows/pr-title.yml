@@ -1,12 +1,13 @@
 name: PR title
-on: pull_request
-  types:
-    - opened
-    - edited
-    - synchronize
+on: 
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
 permissions:
   pull-requests: read
-job:
+jobs:
   validate-title:
     name: Validate PR Title
     runs-on: ubuntu-latest
