@@ -503,6 +503,35 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' } 
         '410': { $ref: '#/components/responses/Gone'}     
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /v1/districts/{district}/stats:
+    get:
+      x-internal: true
+      tags: [Districts]
+      operationId: getDistrictStats
+      summary: Get summary statistics for one district
+      description: >-
+        Returns aggregate counts of active cities and distinct postcodes for the
+        given district. Gated behind the `district-stats` feature flag; returns
+        404 when the flag is inactive.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/DistrictId'
+      responses:
+        '200':
+          description: Summary statistics for the district.
+          headers:
+            X-RateLimit-Limit: { $ref: '#/components/headers/RateLimitLimit' }
+            X-RateLimit-Remaining: { $ref: '#/components/headers/RateLimitRemaining' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DistrictStats' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/Gone' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /v1/provinces/{province}/districts:
     get:
       tags: [Districts]
@@ -553,6 +582,11 @@ components:
       schema: { type: integer, minimum: 1 }
     ProvinceId:
       name: province
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    DistrictId:
+      name: district
       in: path
       required: true
       schema: { type: integer, minimum: 1 }
@@ -688,6 +722,14 @@ components:
         name_en:     { type: string, example: Colombo }
         name_si:     { type: [string, 'null'], example: කොළඹ }
         name_ta:     { type: [string, 'null'], example: கொழும்பு }
+      additionalProperties: false
+    DistrictStats:
+      type: object
+      required: [district_id, city_count, postcode_count]
+      properties:
+        district_id:    { type: integer, example: 1 }
+        city_count:     { type: integer, minimum: 0, example: 42 }
+        postcode_count: { type: integer, minimum: 0, example: 15 }
       additionalProperties: false
     PostalCode:
       type: object

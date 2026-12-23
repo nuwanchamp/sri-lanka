@@ -10,6 +10,8 @@ use Illuminate\Cache\RateLimiting\Unlimited;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Pennant\Feature;
+use Laravel\Pennant\Middleware\EnsureFeaturesAreActive;
 use LogicException;
 
 class AppServiceProvider extends ServiceProvider
@@ -27,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Feature::define('district-stats', fn (): bool => (bool) config('features.district_stats', false));
+
+        EnsureFeaturesAreActive::whenInactive(static function (): never {
+            abort(404);
+        });
+
         RateLimiter::for('login', function (Request $request): array {
             $email = $request->input('email');
             $emailKey = is_string($email) ? $email : '';

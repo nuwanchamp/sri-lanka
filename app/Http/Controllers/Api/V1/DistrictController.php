@@ -6,6 +6,8 @@ use App\Exceptions\ResourceGoneException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListDistrictsRequest;
 use App\Http\Resources\Api\V1\DistrictResource;
+use App\Http\Resources\Api\V1\DistrictStatsResource;
+use App\Models\City;
 use App\Models\District;
 use App\Models\Province;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,5 +60,24 @@ class DistrictController extends Controller
         }
 
         return new DistrictResource($district);
+    }
+
+    public function stats(District $district): DistrictStatsResource
+    {
+        if ($district->trashed()) {
+            throw new ResourceGoneException("District {$district->id} has been retired.");
+        }
+
+        $stats = City::query()
+            ->where('district_id', $district->getKey())
+            ->selectRaw('COUNT(*) as city_count, COUNT(DISTINCT postcode) as postcode_count')
+            ->toBase()
+            ->first();
+
+        return new DistrictStatsResource([
+            'district_id' => (int) $district->getKey(),
+            'city_count' => (int) ($stats->city_count ?? 0),
+            'postcode_count' => (int) ($stats->postcode_count ?? 0),
+        ]);
     }
 }

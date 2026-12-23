@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\PostalCodeController;
 use App\Http\Controllers\Api\V1\ProvinceController;
 use App\Http\Middleware\NormalizeLoginEmail;
 use Illuminate\Support\Facades\Route;
+use Laravel\Pennant\Middleware\EnsureFeaturesAreActive;
 
 Route::prefix('v1')->group(function (): void {
     Route::prefix('auth')->name('auth.')->group(function (): void {
@@ -50,6 +51,11 @@ Route::prefix('v1')->group(function (): void {
         ->only(['index', 'show'])
         ->withTrashed(['show'])
         ->middleware('throttle:public');
+    Route::get('districts/{district}/stats', [DistrictController::class, 'stats'])
+        ->withTrashed()
+        ->whereNumber('district')
+        ->middleware(['throttle:public', EnsureFeaturesAreActive::using('district-stats')])
+        ->name('districts.stats');
 
     Route::get('cities', [CityController::class, 'index'])
         ->middleware(['throttle:public', 'throttle:scraping'])
