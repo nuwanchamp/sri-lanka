@@ -1,0 +1,15 @@
+name: PR title
+on: pull_request
+  type:
+    - opened
+    - edited
+    - synchronize
+permissions:
+  pull-requests: read
+job:
+  validate-title:
+    name: Validate PR Title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conventional Commit Format
+        uses: amannn/action-semantic-pull-request@e32d7e603df1aa1ba07e981f2a23455dee596825 # v5
