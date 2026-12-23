@@ -29,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Feature::define('district-stats', fn (): bool => (bool) config('features.district-stats', false));
+        Feature::define('district-stats', fn (): bool => (bool) config('features.district_stats', false));
 
         EnsureFeaturesAreActive::whenInactive(static function (): never {
             abort(404);

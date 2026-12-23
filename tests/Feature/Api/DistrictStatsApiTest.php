@@ -109,7 +109,8 @@ class DistrictStatsApiTest extends TestCase
         $this->seed(DistrictSeeder::class);
         $this->createCity('Configured City', 1, '10100');
 
-        config(['features.district-stats' => true]);
+        $this->assertTrue(config()->has('features.district_stats'));
+        config(['features.district_stats' => true]);
 
         $this->getJson('/api/v1/districts/1/stats')
             ->assertOk()
@@ -128,10 +129,10 @@ class DistrictStatsApiTest extends TestCase
         $this->seed(DistrictSeeder::class);
         $this->createCity('Toggled City', 1, '10200');
 
-        config(['features.district-stats' => false]);
+        config(['features.district_stats' => false]);
         $this->getJson('/api/v1/districts/1/stats')->assertNotFound();
 
-        config(['features.district-stats' => true]);
+        config(['features.district_stats' => true]);
         Feature::flushCache();
 
         $this->getJson('/api/v1/districts/1/stats')
@@ -144,7 +145,7 @@ class DistrictStatsApiTest extends TestCase
                 ],
             ]);
 
-        config(['features.district-stats' => false]);
+        config(['features.district_stats' => false]);
         Feature::flushCache();
 
         $this->getJson('/api/v1/districts/1/stats')->assertNotFound();
