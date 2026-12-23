@@ -1,6 +1,6 @@
 name: PR title
 on: pull_request
-  type:
+  types:
     - opened
     - edited
     - synchronize
@@ -13,3 +13,18 @@ job:
     steps:
       - name: Conventional Commit Format
         uses: amannn/action-semantic-pull-request@e32d7e603df1aa1ba07e981f2a23455dee596825 # v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            docs
+            test
+            chore
+            ci
+            build
+            style
+            revert
