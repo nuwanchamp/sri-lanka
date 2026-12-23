@@ -110,6 +110,9 @@ report("repo merges: squash only, commit title = PR title",
 
 prot = run_json("gh", "api", f"repos/{repo}/branches/main/protection/required_status_checks", default={}) or {}
 required = {c.get("context") for c in prot.get("checks") or []} | set(prot.get("contexts") or [])
+for rule in run_json("gh", "api", f"repos/{repo}/rules/branches/main", default=[]) or []:
+    if rule.get("type") == "required_status_checks":
+        required |= {c.get("context") for c in (rule.get("parameters") or {}).get("required_status_checks") or []}
 title_names = {j.get("name") or k for w in title_wfs for k, j in (w.get("jobs") or {}).items()}
 report("the PR-title check is required on main", bool(title_names & required))
 
