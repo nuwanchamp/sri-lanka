@@ -90,6 +90,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.record-digest.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -117,6 +119,11 @@ jobs:
       - name: Push Image
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: docker push ghcr.io/nuwanchamp/sri-lanka:${{ github.sha }}
+      - name: Record pushed digest
+        id: record-digest
+        run: DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/${{ github.repository }}:${{ github.sha }} | cut -d'@' -f2)
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+
   aws:
     name: AWS identity (OIDC)
     runs-on: ubuntu-latest
@@ -130,3 +137,66 @@ jobs:
           role-to-assume: arn:aws:iam::685217148223:role/github-action-sri-lanka
           aws-region: us-east-1
       - run: aws sts get-caller-identity
+
+  deploy-staging:
+    name: Deploy to staging
+    runs-on: [self-hosted, deploy]
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: staging
+    permissions:
+      content: read
+      packages: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Login to github container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy with docker compose
+        env:
+          IMAGE: ghcr.io/nuwanchamp/sri-lanka@${{ needs.image.outputs.digest }}
+          APP_KEY: ${{ secrets.APP_KEY }}
+          PORT: "8081"
+        run: |
+          docker compose -p sri-lanka-staging -f deploy/compose.yml pull
+          docker compose -p sri-lanka-staging -f deploy/compose.yml up -d --wait
+
+      - name: Smoke test
+          run: curl -f http://127.0.0.1:8081/up
+  deploy-production:
+    name: Deploy to production
+    runs-on: [self-hosted, deploy]
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    permissions:
+      content: read
+      packages: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Login to github container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy with docker compose
+        env:
+          IMAGE: ghcr.io/nuwanchamp/sri-lanka@${{ needs.image.outputs.digest }}
+          APP_KEY: ${{ secrets.APP_KEY }}
+          PORT: "8082"
+        run: |
+          docker compose -p sri-lanka-staging -f deploy/compose.yml pull
+          docker compose -p sri-lanka-staging -f deploy/compose.yml up -d --wait
+
+      - name: Smoke test
+          run: curl -f http://127.0.0.1:8082/up

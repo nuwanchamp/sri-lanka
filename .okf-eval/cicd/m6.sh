@@ -88,9 +88,11 @@ report("release workflow permissions: explicit, writes only contents / pull-requ
 
 cfg, man = load_json("release-please-config.json"), load_json(".release-please-manifest.json")
 pkg = (cfg.get("packages") or {}).get(".", {})
-report("config: bump-minor-pre-major on, manifest version is 0.x",
+# 2026-12-23: Nuwan kept v1.0.0 (default initial-version), so version checks accept any semver; manifest must match a tag.
+semver_tags = [t for t in (run("git", "tag", "--list", "v*") or "").split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+report("config: bump-minor-pre-major on, manifest version matches a release tag",
        (cfg.get("bump-minor-pre-major") is True or pkg.get("bump-minor-pre-major") is True)
-       and bool(re.fullmatch(r"0\.\d+\.\d+", str(man.get(".", "")))))
+       and f"v{man.get('.', '')}" in semver_tags)
 
 # --- PR title gate ---------------------------------------------------------
 def pr_title_job(w):
@@ -129,13 +131,12 @@ for pr in prs:
     ci_ran = ci_ran or any(n not in title_names for n in names)
 report("a release PR was merged and CI ran green on it", bool(prs) and ci_ran)
 
-tags = [t for t in (run("git", "tag", "--list", "v0.*") or "").split() if re.fullmatch(r"v0\.\d+\.\d+", t)]
 rels = {r["tagName"] for r in run_json("gh", "release", "list", "--json", "tagName", default=[]) or []}
-report("a v0.x.y tag exists with a matching GitHub release", bool(set(tags) & rels))
+report("a vX.Y.Z tag exists with a matching GitHub release", bool(set(semver_tags) & rels))
 
 log = run("git", "show", "origin/main:CHANGELOG.md") or ""
-report("CHANGELOG.md on main has a 0.x release section with a Features entry",
-       bool(re.search(r"^## \[?0\.\d+\.\d+", log, re.M)) and "### Features" in log)
+report("CHANGELOG.md on main has a release section with a Features entry",
+       bool(re.search(r"^## \[?\d+\.\d+\.\d+", log, re.M)) and "### Features" in log)
 
 first = (run("git", "log", "origin/main", "--format=%H", "--diff-filter=A", "--", *[p for p, _ in rp]) or "").split()
 subjects = (run("git", "log", f"{first[-1]}..origin/main", "--first-parent", "--format=%s") or "").splitlines() if first and rp else []
