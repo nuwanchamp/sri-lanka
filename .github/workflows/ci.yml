@@ -121,7 +121,8 @@ jobs:
         run: docker push ghcr.io/nuwanchamp/sri-lanka:${{ github.sha }}
       - name: Record pushed digest
         id: record-digest
-        run: DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/${{ github.repository }}:${{ github.sha }} | cut -d'@' -f2)
+        run: |
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/${{ github.repository }}:${{ github.sha }} | cut -d'@' -f2)
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
 
   aws:
@@ -145,7 +146,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: staging
     permissions:
-      content: read
+      contents: read
       packages: read
     steps:
       - name: Checkout code
@@ -168,15 +169,16 @@ jobs:
           docker compose -p sri-lanka-staging -f deploy/compose.yml up -d --wait
 
       - name: Smoke test
-          run: curl -f http://127.0.0.1:8081/up
+        run: curl -f http://127.0.0.1:8081/up
+
   deploy-production:
     name: Deploy to production
     runs-on: [self-hosted, deploy]
-    needs: image
+    needs: [ image, deploy-staging ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: production
     permissions:
-      content: read
+      contents: read
       packages: read
     steps:
       - name: Checkout code
@@ -195,8 +197,8 @@ jobs:
           APP_KEY: ${{ secrets.APP_KEY }}
           PORT: "8082"
         run: |
-          docker compose -p sri-lanka-staging -f deploy/compose.yml pull
-          docker compose -p sri-lanka-staging -f deploy/compose.yml up -d --wait
+          docker compose -p sri-lanka-production -f deploy/compose.yml pull
+          docker compose -p sri-lanka-production -f deploy/compose.yml up -d --wait
 
       - name: Smoke test
         run: curl -f http://127.0.0.1:8082/up
