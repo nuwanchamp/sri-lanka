@@ -199,4 +199,4 @@ jobs:
           docker compose -p sri-lanka-staging -f deploy/compose.yml up -d --wait
 
       - name: Smoke test
-          run: curl -f http://127.0.0.1:8082/up
+        run: curl -f http://127.0.0.1:8082/up
