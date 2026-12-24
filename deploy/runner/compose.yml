@@ -1,0 +1,22 @@
+# Ephemeral self-hosted runner for deploy jobs only.
+#   RUNNER_PAT=<fine-grained PAT: this repo, Administration RW> \
+#     docker compose -f deploy/runner/compose.yml up -d
+# EPHEMERAL: the runner takes one job, unregisters, the container restarts clean and registers again.
+# Trade-off: the Docker socket gives jobs root-equivalent access to this machine. That is why
+# fork-PR approval and main-only deploy jobs matter.
+services:
+  runner:
+    image: myoung34/github-runner:2.339.1-ubuntu-noble
+    restart: always
+    environment:
+      REPO_URL: https://github.com/nuwanchamp/sri-lanka
+      ACCESS_TOKEN: ${RUNNER_PAT:?set RUNNER_PAT}
+      RUNNER_NAME_PREFIX: okf-deploy
+      RANDOM_RUNNER_SUFFIX: "true"
+      LABELS: deploy
+      EPHEMERAL: "true"
+      DISABLE_AUTO_UPDATE: "true"
+      RUNNER_WORKDIR: /tmp/runner/work
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/runner:/tmp/runner
