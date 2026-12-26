@@ -171,7 +171,7 @@ jobs:
           docker compose -p sri-lanka-staging -f deploy/compose.yml up -d --wait
 
       - name: Smoke test
-        run: curl -f http://127.0.0.1:8081/up
+        run: docker exec sri-lanka-staging-app-1 curl -f http://127.0.0.1/up
 
   deploy-production:
     name: Deploy to production
@@ -204,4 +204,4 @@ jobs:
           docker compose -p sri-lanka-production -f deploy/compose.yml up -d --wait
 
       - name: Smoke test
-        run: curl -f http://127.0.0.1:8082/up
+        run: docker exec sri-lanka-production-app-1 curl -f http://127.0.0.1/up
