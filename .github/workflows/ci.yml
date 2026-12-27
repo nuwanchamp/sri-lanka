@@ -123,7 +123,9 @@ jobs:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         id: record-digest
         run: |
+          set -o pipefail
           DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/${{ github.repository }}:${{ github.sha }} | cut -d'@' -f2)
+          [ -n "$DIGEST" ] || { echo "::error::empty image digest" >&2; exit 1; }
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
 
   aws:
