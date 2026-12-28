@@ -1,0 +1,30 @@
+# One colour of the app (blue or green). No host port: only nginx (deploy/compose.yml) reaches it,
+# as app-<colour> on the shared sri-lanka-<env> network.
+#   APP_ENV=staging COLOR=green IMAGE=ghcr.io/nuwanchamp/sri-lanka@sha256:<digest> APP_KEY=... DB_PASSWORD=... \
+#     docker compose -f deploy/app.compose.yml up -d --wait
+name: sri-lanka-${APP_ENV:?set APP_ENV}-${COLOR:?set COLOR to blue or green}
+
+services:
+  app:
+    image: ${IMAGE:?set IMAGE}
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV}
+      APP_KEY: ${APP_KEY:?set APP_KEY}
+      APP_DEBUG: "false"
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: geo
+      DB_USERNAME: geo
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    networks:
+      default:
+        aliases:
+          - app-${COLOR}
+
+networks:
+  default:
+    name: sri-lanka-${APP_ENV}
+    external: true
