@@ -30,12 +30,7 @@ active_colour() {
 idle_colour() { [ "$1" = blue ] && echo green || echo blue; }
 
 # MySQL + nginx up (idempotent; --remove-orphans clears the old single-container M7 app).
-start_edge() {
-    # One-time move off the M7 single-container stack: it holds the port and the old network.
-    docker rm -f "sri-lanka-${APP_ENV}-app-1" >/dev/null 2>&1 || true
-    docker network rm "sri-lanka-${APP_ENV}_default" >/dev/null 2>&1 || true
-    edge up -d --wait --remove-orphans
-}
+start_edge() { edge up -d --wait --remove-orphans; }
 
 # Pull, migrate + seed geo data (idempotent upserts; the full DatabaseSeeder needs dev-only Faker), then start the colour and wait for its HEALTHCHECK.
 start_colour() {
