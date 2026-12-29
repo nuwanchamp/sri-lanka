@@ -99,4 +99,5 @@ main() {
     return 0
 }
 
-main "$@"
+# Run only when executed, not when sourced (deploy/canary.sh reuses these functions).
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

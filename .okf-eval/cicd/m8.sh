@@ -29,7 +29,11 @@ cleanup() {
 trap cleanup EXIT
 
 # --- images: two good tags of the same build, one broken release (/up fine, /api/v1/provinces 500)
-GOOD="${M8_IMAGE:-$(docker inspect --format '{{.Config.Image}}' sri-lanka-production-app-1 2>/dev/null)}"
+GOOD="${M8_IMAGE:-}"
+for name in sri-lanka-production-blue-app-1 sri-lanka-production-green-app-1 sri-lanka-production-app-1; do
+  [ -n "$GOOD" ] && break
+  GOOD=$(docker inspect --format '{{.Config.Image}}' "$name" 2>/dev/null)
+done
 if [ -z "$GOOD" ] || ! docker image inspect "$GOOD" >/dev/null 2>&1; then
   echo "No good image (set M8_IMAGE to a local image of the app)"; exit 1
 fi
